@@ -11,6 +11,7 @@ A ticket is ready when all of these hold:
 - [ ] **Safe to ship alone.** Merging and deploying it without the tickets above it breaks nothing and exposes nothing.
 - [ ] **No open questions**, or each remaining one is explicitly deferred with a default.
 - [ ] **Done when** is testable: named tests, plus a manual check in a named environment.
+- [ ] **Manual test is decided.** Either the use cases the PR's video must show, or `none` with the reason (e.g. "refactor, no behaviour change", "backend only, covered by tests"). Each case has an ID (M1, M2, …), a start state (who is signed in, and the data it needs; the worker creates what's missing in the shared non-production environment), the steps, and the result a viewer sees. Cases come from the brief's examples and cover what a user would try: the main flow, plus the empty, error and permission states the ticket changes.
 - [ ] **Verification environment is stated**, e.g. staging by hand, unit tests only, or production after a manual trigger.
 - [ ] **Setup outside the code is a checklist**: accounts, secrets, variables, feature flags, infra, data backfills. Each item says who or where.
 - [ ] **Dependencies are real.** "Blocked by" links reflect what the ticket needs to work, not the order of the plan. The wave follows from them.
@@ -58,9 +59,18 @@ Expected: <what should happen>. Actual: <what happens>. Seen in: <environment, v
 - Design (UI tickets): every element in the Design section matches its design node or mockup in the running app.
 - <Environment>: <manual check>
 
+## Manual test
+
+<The cases the PR's video shows, or "none: <reason>".>
+
+- **M1** <What the user does, in one line>
+  - Start: <signed in as …; the data it needs>
+  - Steps: <…>
+  - Expect: <what is on screen afterwards>
+
 ## Setup (outside the diff)
 
 - [ ] <Account / secret / variable / infra step, and where>
 ```
 
-Leave out "Reproduce", "Design", "Decisions" and "Setup" when they're empty, and the `Repo:` and `Covers:` lines when there's nothing to put in them (a single-repo plan, tickets checked without a brief). Security-relevant tickets say so on the first line and ask for the PR description to call it out.
+Leave out "Reproduce", "Design", "Decisions" and "Setup" when they're empty (never "Manual test": it says `none` and why instead), and the `Repo:` and `Covers:` lines when there's nothing to put in them (a single-repo plan, tickets checked without a brief). Security-relevant tickets say so on the first line and ask for the PR description to call it out.

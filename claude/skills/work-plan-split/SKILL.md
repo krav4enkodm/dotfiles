@@ -42,6 +42,7 @@ Write each ticket to `NN-<slug>.md`, numbered across the whole plan, using the t
 - First line: `Wave N.` or `Wave N · blocked by 01, 03.` then one sentence on what it delivers.
 - `Repo: <name>` when the plan spans several repos; `Covers:` with every brief, inventory and contract id it delivers.
 - "Done when" comes from the brief's examples it covers, as named tests, plus a manual check in a named environment.
+- "Manual test" lists the cases the PR's video must show, from the same examples, or `none` with the reason.
 - UI tickets get a Design section per `design.md`, from the inventory entries they cover.
 - Decisions from `decisions.md` and answered questions that shape the ticket go under its Decisions.
 - Unknowns stay as open questions in the ticket, never invented.

@@ -31,7 +31,7 @@ A ticket is done when its validators all return PASS on the final diff (`ticket-
 | Branch name | The "Branch name" row for the ticket's tracker in [trackers.md](../work-plan/references/trackers.md) |
 | Default branch | `gh repo view --json defaultBranchRef -q .defaultBranchRef.name` |
 | Checks (test, lint, typecheck, format) | The repo's CLAUDE.md / AGENTS.md / CONTRIBUTING, then the task runner (`package.json` scripts, Makefile, justfile, nx, etc.) |
-| Demo tooling | The repo's own demo skill if it has one (it knows the test accounts and data rules), else the global `record-video` skill (`avr` on PATH), else skip. Only for user-visible changes. Always in unattended mode |
+| Demo tooling | The repo's own demo skill if it has one (it knows the test accounts and data rules), else the global `record-video` skill (`avr` on PATH), else skip. Only for tickets whose "Manual test" section lists cases. Always in unattended mode |
 | Running the app | The repo's agent instructions and dev scripts: the command that serves the app locally against a shared non-production environment (e.g. a dev server pointed at staging), its URL, and how browser automation gets a session (a saved storage state, a shared one, or a login the user does once). Used for the worker's design check, the validator's running-app check, and the demo. Also whether it can run once per worktree: see [Dev servers](#dev-servers) |
 | Design tool | The ticket's Design section names the source (e.g. a Figma file key). The tools are the design MCP's (`get_design_context`, `get_variable_defs`, `get_screenshot` for Figma) |
 
@@ -128,7 +128,7 @@ An amendment can change the plan itself: a ticket turns out to need a new blocke
 Running several UI tickets at once needs the app running more than once.
 
 - **One per worktree,** when the repo's dev command takes a port (a `PORT` variable, a `--port` flag) and nothing ties the app to one URL: an auth callback, a CORS allowlist, a cookie bound to a port. Give each UI ticket its own free port (check with `ss -ltn`), and record it in its brief and in `batch.md`. Each worker starts and stops its own server; its design validator and demo use that port.
-- **A single app slot** otherwise, or when you can't tell. The coordinator hands the app to one holder at a time, first come first served: a worker asks with `WORK-WORK: NEEDS-APP` and gives it back by stopping the app and ending its turn; a design validator holds it while it runs; a worker in Finish holds it from when you send Finish until it reports done, if the change is user-visible.
+- **A single app slot** otherwise, or when you can't tell. The coordinator hands the app to one holder at a time, first come first served: a worker asks with `WORK-WORK: NEEDS-APP` and gives it back by stopping the app and ending its turn; a design validator holds it while it runs; a worker in Finish holds it from when you send Finish until it reports done, if its ticket has "Manual test" cases.
 
 Either way, every session drives the same browser, so each agent opens its own tab and works only in tabs it opened. If the user's own dev server is already on a port, use it or pick another port; never kill it.
 
@@ -162,4 +162,4 @@ An amendment is any decision made after planning: an answer to a BLOCKED questio
 - **Writing amendments back is the only ticket edit**, besides the plan changes the user approves. No status, assignee or priority changes unless the repo's ticket skill says to.
 - **Never merge a PR or mark it ready.** Merges are the user's; the run waits for them.
 - **Never close a worktree, pane or workspace.** Cleanup after merge is the user's call, with `/work-clean`.
-- **Never copy production data into briefs, tests, or demos.** Tests use synthetic data; demos use the shared non-production environment's existing data, read-only.
+- **Never copy production data into briefs, tests, or demos.** Tests use synthetic data; manual-test recordings run against the shared non-production environment and may create or change the data their cases need there.
