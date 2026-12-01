@@ -51,7 +51,7 @@ flowchart TD
     rr[rules-reviewer]:::agent
     dv[design-validator<br/>tickets with a Design]:::agent
     fix[Fix every gap list<br/>≤ 2 rounds]:::worker
-    finish[Finish: all PASS]:::claude
+    finish[Finish]:::claude
     record[Record the Manual test cases on staging<br/>open-pr: draft PR]:::worker
 
     start --> load --> gate
@@ -62,8 +62,9 @@ flowchart TD
     route -- "DONE" --> validate
     validate --> tv & rr
     validate -.-> dv
-    tv & rr & dv -- "FAIL" --> fix --> route
-    tv & rr & dv -- "all PASS" --> finish --> record
+    tv & rr & dv --> verdict{All PASS?}:::claude
+    verdict -- "FAIL: every gap list" --> fix --> route
+    verdict -- "PASS" --> finish --> record
     record -- "a case fails: BLOCKED" --> route
     finish -- "PASS opens the next gates" --> gate
   end
