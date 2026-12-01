@@ -1,111 +1,112 @@
 # Plan to merge
 
-How an idea becomes merged code with `work-plan` and its phase skills,
-`work-work`, `pr-review` and `work-clean`. Node colours say who acts: you,
-Claude in your session, an independent agent that never edits, or a worker
-Claude with its own worktree. Only you start a run, approve the gates, answer
-decisions and merge.
+How an idea becomes merged code with `work-plan`, `work-work`, `pr-review` and
+`work-clean`, in three stages. Colours say who acts:
+
+- **Orange:** you. Only you start a run, approve the gates (✋), answer
+  decisions and merge.
+- **Blue:** Claude in your session, coordinating.
+- **Purple:** an independent agent. It never edits and never sees the worker's report.
+- **Green:** a worker Claude, one per ticket, in its own herdr worktree.
+
+## 1 · Plan: `/work-plan`
 
 ```mermaid
 flowchart TD
-  classDef you fill:#f5a97f33,stroke:#fe640b,color:#4c4f69
-  classDef claude fill:#8aadf433,stroke:#1e66f5,color:#4c4f69
-  classDef agent fill:#c6a0f633,stroke:#8839ef,color:#4c4f69
-  classDef worker fill:#a6da9533,stroke:#40a02b,color:#4c4f69
+  classDef you fill:#fe640b22,stroke:#fe640b,stroke-width:2px
+  classDef claude fill:#1e66f522,stroke:#1e66f5,stroke-width:2px
+  classDef agent fill:#8839ef22,stroke:#8839ef,stroke-width:2px
 
-  subgraph plan ["1 · Plan: /work-plan"]
-    idea([Idea, rough ticket or ticket ids]):::you
-    size[Size it: task · feature · project · tickets]:::claude
-    recon[Recon<br/>work-plan-recon]:::claude
-    explore[Explore × repo]:::agent
-    brief[Brief<br/>work-plan-brief]:::claude
-    okBrief{{Approve the brief ✋}}:::you
-    contracts[Contracts<br/>work-plan-contracts<br/><i>feature · project only</i>]:::claude
-    okContracts{{Approve contracts ✋}}:::you
-    split[Split into waves<br/>work-plan-split<br/>Done when + Manual test per ticket]:::claude
-    review[Review<br/>work-plan-review]:::claude
-    readiness[readiness-reviewer<br/>per ticket + cross]:::agent
-    okPublish{{Approve and publish ✋}}:::you
-    publish[Publish tickets, links, wave table]:::claude
+  idea(["Idea or rough ticket"]):::you
+  recon["Recon<br/>map repos and design"]:::claude
+  explore["Explore agent<br/>one per repo"]:::agent
+  brief["Brief<br/>flows, rules, data map"]:::claude
+  okBrief{{"✋ Approve the brief"}}:::you
+  contracts["Contracts<br/>shared API, types, props"]:::claude
+  okContracts{{"✋ Approve contracts"}}:::you
+  split["Split<br/>tickets, waves, manual tests"]:::claude
+  review["Review<br/>one readiness round"]:::claude
+  readiness["readiness-reviewer<br/>per ticket + across"]:::agent
+  okPublish{{"✋ Approve and publish"}}:::you
+  published(["Tickets + wave table<br/>in the tracker"]):::claude
 
-    idea --> size --> recon
-    recon <--> explore
-    recon --> brief --> okBrief --> contracts --> okContracts --> split
-    split -- "until plan.mjs check passes" --> split
-    split --> review
-    review <--> readiness
-    review --> okPublish --> publish
-  end
-
-  subgraph build ["2 · Build: /work-work, every ticket whose gate is open at once"]
-    start(["/work-work &lt;plan&gt;"]):::you
-    load[Load this repo's tickets into ticket.md]:::claude
-    gate[Gate opens: herdr worktree, base commit]:::claude
-    reready[readiness-reviewer<br/>only if its Scope moved]:::agent
-    send[Send brief.md, start the worker]:::claude
-    implement[Implement: tests first, in Scope, commit]:::worker
-    route{Route the marker}:::claude
-    answer{{Answer the question}}:::you
-    validate[Validate on the diff, without the worker's report]:::claude
-    tv[ticket-validator]:::agent
-    rr[rules-reviewer]:::agent
-    dv[design-validator<br/>tickets with a Design]:::agent
-    fix[Fix every gap list<br/>≤ 2 rounds]:::worker
-    finish[Finish]:::claude
-    record[Record the Manual test cases on staging<br/>open-pr: draft PR]:::worker
-
-    start --> load --> gate
-    gate -. "Scope moved" .-> reready
-    gate --> send --> implement -- "ends with a marker" --> route
-    route -- "BLOCKED" --> answer -- "written into ticket.md" --> implement
-    route -- "NEEDS-APP" --> implement
-    route -- "DONE" --> validate
-    validate --> tv & rr
-    validate -.-> dv
-    tv & rr & dv --> verdict{All PASS?}:::claude
-    verdict -- "FAIL: every gap list" --> fix --> route
-    verdict -- "PASS" --> finish --> record
-    record -- "a case fails: BLOCKED" --> route
-    finish -- "PASS opens the next gates" --> gate
-  end
-
-  subgraph ship ["3 · Review, merge, clean up"]
-    prs{{Review draft PRs: diff, verdicts, manual-test video}}:::you
-    prreview["/pr-review &lt;n&gt;"]:::claude
-    reviewer[pr-reviewer]:::agent
-    changes{{Ask for changes}}:::you
-    amend[Amend ticket.md, validate again]:::claude
-    apply[Apply the changes, update the PR]:::worker
-    merge{{Mark ready, merge}}:::you
-    watch[Merge watch: dependents rebase]:::claude
-    clean(["/work-clean"]):::you
-    remove[Remove merged worktrees, workspaces, local branches]:::claude
-
-    prs -. "second opinion, never posts" .-> prreview <--> reviewer
-    prs --> changes --> amend --> apply
-    prs --> merge --> watch
-    merge --> clean --> remove
-  end
-
-  publish -- "ready tickets + wave table" --> start
-  record -- "draft PRs" --> prs
-  watch -- "back to Gate opens" --> gate
+  idea --> recon --> brief --> okBrief --> contracts --> okContracts --> split
+  recon <-.-> explore
+  split -- "until plan.mjs check passes" --> split
+  split --> review --> okPublish --> published
+  review <-.-> readiness
 ```
 
-## What the diagram leaves out
+- A task (one PR) skips contracts. Existing tickets go straight to review.
+- Phases never ask you anything themselves: they write questions to the plan
+  folder, `work-plan` asks them, and the phase runs again, for up to 3 rounds.
+- Each ticket gets "Done when" (named tests) and a "Manual test" section:
+  cases M1, M2, … with a start state, steps and expected result, or `none`
+  with the reason.
 
-- **Which phases run.** A task (one PR) skips contracts. Existing tickets go
-  straight to review, and publishing patches them instead of creating new ones.
-  The size can change later with `plan.mjs resize`.
-- **Questions.** Phases never ask you anything. They write their questions to
-  the plan folder, and `work-plan` asks them and runs the phase again, for up
-  to 3 rounds.
-- **Start gates.** A ticket with no open blockers starts at once. With one
-  blocker, it starts when that blocker passes validation and stacks on its
-  branch. With two or more, it starts when all but one have merged.
-- **Manual test.** Each ticket lists cases M1, M2, … (start state, steps,
-  expected result), or says `none` with the reason. The worker records exactly
-  those cases in one video against the shared non-production environment and
-  creates the data they need. A failing case is never recorded around.
+## 2 · Build: `/work-work`, per ticket
+
+```mermaid
+flowchart TD
+  classDef you fill:#fe640b22,stroke:#fe640b,stroke-width:2px
+  classDef claude fill:#1e66f522,stroke:#1e66f5,stroke-width:2px
+  classDef agent fill:#8839ef22,stroke:#8839ef,stroke-width:2px
+  classDef worker fill:#40a02b22,stroke:#40a02b,stroke-width:2px
+
+  start(["/work-work &lt;plan&gt;"]):::you
+  gate["Gate opens<br/>worktree on its base"]:::claude
+  implement["Implement<br/>tests first, commit"]:::worker
+  marker{"Worker's marker"}:::claude
+  answer{{"✋ Answer the question"}}:::you
+  validate["Validators in parallel<br/>ticket · rules · design"]:::agent
+  verdict{"All PASS?"}:::claude
+  fix["Fix every gap list<br/>at most 2 rounds"]:::worker
+  record["Record the manual test<br/>every case, on staging"]:::worker
+  pr(["Draft PR<br/>verdicts + video"]):::worker
+
+  start --> gate --> implement --> marker
+  marker -- "BLOCKED" --> answer
+  answer -- "written into ticket.md" --> implement
+  marker -- "DONE" --> validate --> verdict
+  verdict -- "FAIL" --> fix --> validate
+  verdict -- "PASS" --> record --> pr
+  record -- "a case fails" --> answer
+  verdict -. "PASS opens dependents' gates" .-> gate
+```
+
+- Every ticket whose gate is open runs at the same time. A ticket with no open
+  blockers starts at once; with one, when that blocker passes and stacks on its
+  branch; with two or more, when all but one have merged.
+- The design validator runs only for tickets with a Design section. It is the
+  only validator that uses the browser.
+- A worker that needs the single dev-server slot ends with `NEEDS-APP` and waits.
+
+## 3 · Review, merge, clean up
+
+```mermaid
+flowchart TD
+  classDef you fill:#fe640b22,stroke:#fe640b,stroke-width:2px
+  classDef claude fill:#1e66f522,stroke:#1e66f5,stroke-width:2px
+  classDef agent fill:#8839ef22,stroke:#8839ef,stroke-width:2px
+  classDef worker fill:#40a02b22,stroke:#40a02b,stroke-width:2px
+
+  pr(["Draft PR"]):::worker
+  reviewPr{{"✋ Review the PR<br/>diff, verdicts, video"}}:::you
+  second["/pr-review<br/>pr-reviewer agent"]:::agent
+  amend["Amend ticket.md<br/>worker applies, validated again"]:::worker
+  merge{{"✋ Mark ready, merge"}}:::you
+  watch["Merge watch<br/>dependents rebase"]:::claude
+  clean(["/work-clean<br/>remove merged worktrees"]):::you
+
+  pr --> reviewPr
+  reviewPr -. "second opinion, never posts" .-> second
+  reviewPr -- "ask for changes" --> amend --> pr
+  reviewPr -- "approve" --> merge
+  merge --> watch
+  merge --> clean
+```
+
+- Claude is denied `gh pr merge` and `gh pr ready`; merging is yours.
+- `/work-clean` keeps any worktree that could lose work and never forces a removal.
 
 The skills, agents and rules are listed in the [README](../README.md).
