@@ -135,11 +135,18 @@ and can be picked up with `/work-plan <slug>`; editing a file there by hand
 makes the phases after it stale, and they run again. `/work-plan <slug> status`
 shows where a plan stands.
 
-In herdr, `prefix+i` opens the work-status pane: each plan's phases, and each
-run's tickets on a work › check › finish › PR strip with their state, live agent
-and PR. It reads the plan folders through `plan.mjs status` and each run's
-`~/work-work/<repo>/batch.json` (or the ticket table in `batch.md`, for runs
-started before `batch.json`), and refreshes every 2 seconds; `q` closes it.
+In herdr, `prefix+i` opens the work-status pane, so you can see where everything
+stands without asking an agent. At the top is what needs you: a worker's question,
+a permission prompt, a paused ticket, a PR ready for review or failing CI, an open
+plan question. Below that comes each plan being built, with a progress bar, one
+line per wave, the tickets being worked on now (build › check › video › PR, plus
+the check running, the validators or the manual-test case being recorded), and
+the tickets in review, held, up next and merged. Plans still being planned come
+last. Enter shows one ticket's checks, validators, manual-test cases and PR; `q`
+closes the pane. It reads the plan folders through `plan.mjs status`, each run's
+`batch.json` (or the ticket table in `batch.md`, for runs started before it) and
+each worker's `status.json` under `~/work-work/`, asks herdr which agents are
+working, and asks GitHub about each PR at most once a minute.
 
 Fixed assumptions: Claude Code, [herdr](https://herdr.dev) (`work-work` runs inside it),
 and GitHub with the `gh` CLI (`gh stack` optional). The tracker, check commands and

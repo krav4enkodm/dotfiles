@@ -1,0 +1,3 @@
+{ "updated": "2026-12-01T10:06:00Z", "step": "video", "doing": "recording the invite flow",
+  "checks": [{ "name": "unit tests", "status": "pass" }],
+  "manual_test": [{ "id": "M1", "status": "pass" }, { "id": "M2", "status": "running" }, { "id": "M3", "status": "todo" }], "pr": null }

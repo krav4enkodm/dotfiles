@@ -1,0 +1,15 @@
+{
+  "repo": "web",
+  "plan": "~/work-work/plans/members-page",
+  "updated": "2026-12-01T10:00:00Z",
+  "tickets": [
+    { "id": "02", "title": "Members types and fixtures", "wave": 1, "blocked_by": [], "branch": "02-members-types", "worker": "02", "pane": "w3:p1", "state": "done", "round": 0, "pr": "https://github.com/example/web/pull/42", "note": null, "validators": { "ticket": "pass", "rules": "pass" } },
+    { "id": "04", "title": "Members list section", "wave": 2, "blocked_by": ["02"], "branch": "04-members-list", "worker": "04", "pane": "w4:p1", "state": "working", "round": 0, "pr": null, "note": null },
+    { "id": "05", "title": "Invite modal", "wave": 2, "blocked_by": ["02"], "branch": "05-invite-modal", "worker": "05", "pane": "w5:p1", "state": "finishing", "round": 1, "pr": null, "note": null, "validators": { "ticket": "pass", "rules": "pass", "design": "pass" } },
+    { "id": "06", "title": "Members page on fixtures", "wave": 3, "blocked_by": ["04", "05"], "worker": null, "state": "waiting", "round": 0, "pr": null, "note": null },
+    { "id": "08", "title": "Members CSV export", "wave": 2, "blocked_by": ["02"], "branch": "08-members-csv", "worker": "08", "pane": "w6:p1", "state": "working", "round": 0, "pr": null, "note": null }
+  ],
+  "app_slot": null,
+  "watching": [],
+  "notes": []
+}

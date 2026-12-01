@@ -46,6 +46,7 @@ Everything outside the repo lives under `~/work-work/<repo>/`:
     ticket.md     the ticket as worked: the tracker text plus amendments
     brief.md      what the worker was asked to do
     report.md     what the worker reports back
+    status.json   what the worker is doing right now (see worker-brief.md)
     media/        screenshots and videos, never committed
 ```
 
@@ -134,7 +135,7 @@ Either way, every session drives the same browser, so each agent opens its own t
 
 ### Keeping track
 
-- **`batch.json`** keeps the run alive across a long session and context compaction. Re-read it before acting on any notification. The work-status herdr plugin (`prefix+i`) reads it to show the run, so keep to this shape and write the whole file each time:
+- **`batch.json`** keeps the run alive across a long session and context compaction. Re-read it before acting on any notification. The work-status herdr plugin (`prefix+i`) reads it to show the user where the run stands, so keep to this shape, write the whole file at every transition, and keep each ticket's `state` true: a done ticket that goes back to its worker (review comments, a rebase, a plan change) is `working` again until it passes. When a new run starts in a repo that already has a `batch.json`, rename that one to `batch-<plan slug or date>.json` first; the plugin shows it as an earlier run.
 
   ```json
   {
@@ -142,10 +143,12 @@ Either way, every session drives the same browser, so each agent opens its own t
     "plan": "~/work-work/plans/members-page",
     "updated": "2026-12-01T10:00:00Z",
     "tickets": [
-      { "id": "03", "title": "Members endpoint", "wave": 2, "blocked_by": ["01"],
-        "branch": "03-members-endpoint", "base": "01-members-api-contract", "base_commit": "d4e5f6a",
-        "worker": "03", "pane": "w4:p1", "port": null,
-        "state": "fixing", "round": 1, "pr": null, "note": null }
+      { "id": "KEY-103", "plan_ticket": "03", "title": "Members endpoint", "wave": 2, "blocked_by": ["KEY-101"],
+        "branch": "key-103-members-endpoint", "base": "key-101-members-api-contract", "base_commit": "d4e5f6a",
+        "worker": "key-103", "pane": "w4:p1", "port": null,
+        "state": "validating", "since": "2026-12-01T09:58:00Z", "round": 1,
+        "validators": { "ticket": "pass", "rules": "running", "design": null },
+        "question": null, "pr": null, "note": null }
     ],
     "app_slot": { "holder": "04", "queue": ["05"] },
     "watching": ["01"],
@@ -153,7 +156,7 @@ Either way, every session drives the same browser, so each agent opens its own t
   }
   ```
 
-  `plan` is the plan folder or tracker container, or `null` for loose ticket ids. `state` is one of `waiting`, `working`, `needs-app`, `blocked`, `validating`, `fixing`, `finishing`, `done`, `stopped`, `paused`; `round` counts fix rounds. `worker` is the herdr agent name, `pr` the PR URL, `note` one short line the view shows next to the ticket (the open question while `blocked`, the reason while `stopped`). `app_slot` is `null` with one dev server per worktree. `watching` lists the tickets whose merge the loop watches; `notes` holds whatever else the run must remember.
+  `plan` is the plan folder or tracker container, or `null` for loose ticket ids. `plan_ticket` is the ticket's number in the plan's wave table when its id there differs (the table numbers tickets before they reach the tracker), so the plugin can place it in the plan. `state` is one of `waiting`, `working`, `needs-app`, `blocked`, `validating`, `fixing`, `finishing`, `done`, `stopped`, `paused`, and `since` is when it entered that state. `round` counts fix rounds. `validators` has one entry per validator the ticket gets (`design` only with a Design section), each `null` before its first run of the round, then `running`, `pass` or `fail`; set them when you start the validators and as each returns. `question` is the worker's question, word for word, while `blocked`. `worker` is the herdr agent name, `pr` the PR URL, `note` one short line the view shows next to the ticket (what it waits for while `paused`, the reason while `stopped`). `app_slot` is `null` with one dev server per worktree. `watching` lists the tickets whose merge the loop watches; `notes` holds whatever else the run must remember.
 - **One ticket's trouble stays its own.** A blocked, failing or stopped ticket only holds up the tickets that depend on it.
 
 ## Iterating after review
