@@ -55,6 +55,6 @@ expect "broken batch.json is reported" "batch.json:"
 
 mkdir -p "$TMP/root/old" && echo '# batch' >"$TMP/root/old/batch.md"
 OUT="$(frame)"
-expect "batch.md-only run is named" "RUN  old  batch.md only"
+expect "batch.md-only run says how to switch" "RUN  old  only batch.md: its coordinator runs the old work-work"
 
 exit "$FAILED"

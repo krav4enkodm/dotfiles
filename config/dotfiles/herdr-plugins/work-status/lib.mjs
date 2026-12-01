@@ -190,7 +190,9 @@ const AGENT_STYLE = { working: 'yellow', blocked: 'red', idle: 'dim', done: 'gre
 
 function renderRun(run, agents, width) {
   const title = [['cyan bold', 'RUN  '], ['bold', run.name]];
-  if (run.legacy) return [[['dim', `· RUN  ${run.name}  batch.md only, from before batch.json: not shown`]]];
+  if (run.legacy) {
+    return [[['yellow', `! RUN  ${run.name}  `], ['dim', 'only batch.md: its coordinator runs the old work-work; ask it to re-read the skill and switch to batch.json']]];
+  }
   if (run.error) return [[...title, ['red', `  ${run.error}`]]];
   const done = run.tickets.filter((t) => t.state === 'done').length;
   const stopped = run.tickets.filter((t) => t.state === 'stopped').length;
