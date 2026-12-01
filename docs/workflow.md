@@ -12,19 +12,19 @@ How an idea becomes merged code with `work-plan`, `work-work`, `pr-review` and
 ## 1 · Plan: `/work-plan`
 
 ```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 260, "rankSpacing": 40, "nodeSpacing": 40}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "primaryTextColor": "#1f2328", "textColor": "#1f2328", "lineColor": "#8b949e", "edgeLabelBackground": "#f6f8fa"}, "flowchart": {"wrappingWidth": 280, "padding": 16, "rankSpacing": 45, "nodeSpacing": 40}}}%%
 flowchart TD
-  classDef you fill:#fe640b22,stroke:#fe640b,stroke-width:2px
-  classDef claude fill:#1e66f522,stroke:#1e66f5,stroke-width:2px
-  classDef agent fill:#8839ef22,stroke:#8839ef,stroke-width:2px
+  classDef you fill:#ffe4d2,stroke:#e8590c,stroke-width:2px,color:#1f2328
+  classDef claude fill:#dbe7ff,stroke:#1e66f5,stroke-width:2px,color:#1f2328
+  classDef agent fill:#eadcff,stroke:#7c3aed,stroke-width:2px,color:#1f2328
 
   idea(["Idea or rough ticket"]):::you
-  recon["<b>Recon</b><br/>map the repos and the design"]:::claude
+  recon["Recon<br/>map the repos and the design"]:::claude
   explore["Explore agent<br/>one per repo"]:::agent
-  brief["<b>Brief</b><br/>flows, rules, data map"]:::claude
-  contracts["<b>Contracts</b><br/>shared API, types, props"]:::claude
-  split["<b>Split</b><br/>tickets, waves, manual tests"]:::claude
-  review["<b>Review</b><br/>one readiness round"]:::claude
+  brief["Brief<br/>flows, rules, data map"]:::claude
+  contracts["Contracts<br/>shared API, types, props"]:::claude
+  split["Split<br/>tickets, waves, manual tests"]:::claude
+  review["Review<br/>one readiness round"]:::claude
   readiness["readiness-reviewer<br/>per ticket + across"]:::agent
   published(["Tickets + wave table in the tracker"]):::claude
 
@@ -48,19 +48,19 @@ flowchart TD
 ## 2 · Build: `/work-work`, per ticket
 
 ```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 260, "rankSpacing": 40, "nodeSpacing": 40}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "primaryTextColor": "#1f2328", "textColor": "#1f2328", "lineColor": "#8b949e", "edgeLabelBackground": "#f6f8fa"}, "flowchart": {"wrappingWidth": 280, "padding": 16, "rankSpacing": 45, "nodeSpacing": 40}}}%%
 flowchart TD
-  classDef you fill:#fe640b22,stroke:#fe640b,stroke-width:2px
-  classDef claude fill:#1e66f522,stroke:#1e66f5,stroke-width:2px
-  classDef agent fill:#8839ef22,stroke:#8839ef,stroke-width:2px
-  classDef worker fill:#40a02b22,stroke:#40a02b,stroke-width:2px
+  classDef you fill:#ffe4d2,stroke:#e8590c,stroke-width:2px,color:#1f2328
+  classDef claude fill:#dbe7ff,stroke:#1e66f5,stroke-width:2px,color:#1f2328
+  classDef agent fill:#eadcff,stroke:#7c3aed,stroke-width:2px,color:#1f2328
+  classDef worker fill:#d9f2d0,stroke:#2f8a1f,stroke-width:2px,color:#1f2328
 
   start(["/work-work #lt;plan#gt;"]):::you
-  gate["<b>Gate opens</b><br/>worktree on its base"]:::claude
-  implement["<b>Implement</b><br/>tests first, commit"]:::worker
-  validate["<b>Validators in parallel</b><br/>ticket · rules · design"]:::agent
-  fix["<b>Fix</b><br/>every gap list, at most 2 rounds"]:::worker
-  record["<b>Record the manual test</b><br/>every case, on staging"]:::worker
+  gate["Gate opens<br/>worktree on its base"]:::claude
+  implement["Implement<br/>tests first, commit"]:::worker
+  validate["Validators in parallel<br/>ticket · rules · design"]:::agent
+  fix["Fix<br/>every gap list, at most 2 rounds"]:::worker
+  record["Record the manual test<br/>every case, on staging"]:::worker
   pr(["Draft PR with verdicts + video"]):::worker
 
   start --> gate --> implement
@@ -82,19 +82,19 @@ flowchart TD
 ## 3 · Review, merge, clean up
 
 ```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 260, "rankSpacing": 40, "nodeSpacing": 40}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "primaryTextColor": "#1f2328", "textColor": "#1f2328", "lineColor": "#8b949e", "edgeLabelBackground": "#f6f8fa"}, "flowchart": {"wrappingWidth": 280, "padding": 16, "rankSpacing": 45, "nodeSpacing": 40}}}%%
 flowchart TD
-  classDef you fill:#fe640b22,stroke:#fe640b,stroke-width:2px
-  classDef claude fill:#1e66f522,stroke:#1e66f5,stroke-width:2px
-  classDef agent fill:#8839ef22,stroke:#8839ef,stroke-width:2px
-  classDef worker fill:#40a02b22,stroke:#40a02b,stroke-width:2px
+  classDef you fill:#ffe4d2,stroke:#e8590c,stroke-width:2px,color:#1f2328
+  classDef claude fill:#dbe7ff,stroke:#1e66f5,stroke-width:2px,color:#1f2328
+  classDef agent fill:#eadcff,stroke:#7c3aed,stroke-width:2px,color:#1f2328
+  classDef worker fill:#d9f2d0,stroke:#2f8a1f,stroke-width:2px,color:#1f2328
 
   pr(["Draft PR"]):::worker
   reviewPr(["You review: diff, verdicts, video"]):::you
-  second["<b>/pr-review</b><br/>pr-reviewer agent, never posts"]:::agent
-  amend["<b>Amend ticket.md</b><br/>worker applies, validated again"]:::worker
+  second["/pr-review<br/>pr-reviewer agent, never posts"]:::agent
+  amend["Amend ticket.md<br/>worker applies, validated again"]:::worker
   merge(["You mark it ready and merge"]):::you
-  watch["<b>Merge watch</b><br/>dependents rebase"]:::claude
+  watch["Merge watch<br/>dependents rebase"]:::claude
   clean(["/work-clean: remove merged worktrees"]):::you
 
   pr --> reviewPr
