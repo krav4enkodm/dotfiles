@@ -38,6 +38,7 @@ install (after a backup to `~/.claude/backups/`). How the installer works and wh
 | `claude/settings-removed.json` | `~/.claude/settings.json` | keys (dotted paths) deleted after the merge |
 | `claude/mcp-servers.json` | `~/.claude.json` → `mcpServers` | merged |
 | `config/*` | `~/.config/*` | copied: Ghostty, Starship, herdr, the btop theme, LazyVim's colorscheme, `dotfiles/bashrc.sh` |
+| `config/dotfiles/herdr-plugins/work-status/` | `~/.config/dotfiles/herdr-plugins/work-status/` | copied, then linked into herdr; `prefix+i` shows where each plan and `work-work` run stands |
 | `config/btop/btop.conf` | `~/.config/btop/btop.conf` | only these keys set; btop rewrites the file itself |
 | `config/nvim/lazyvim.json` | `~/.config/nvim/lazyvim.json` | extras added; LazyVim starter cloned first if `~/.config/nvim` is missing |
 | — | `~/.bashrc` | one line added that sources `~/.config/dotfiles/bashrc.sh` |
@@ -133,6 +134,11 @@ in a forked context and reads only the plan folder, so a plan survives `/clear`
 and can be picked up with `/work-plan <slug>`; editing a file there by hand
 makes the phases after it stale, and they run again. `/work-plan <slug> status`
 shows where a plan stands.
+
+In herdr, `prefix+i` opens the work-status pane: each plan's phases, and each
+run's tickets on a work › check › finish › PR strip with their state, live agent
+and PR. It reads the plan folders through `plan.mjs status` and each run's
+`~/work-work/<repo>/batch.json`, and refreshes every 2 seconds; `q` closes it.
 
 Fixed assumptions: Claude Code, [herdr](https://herdr.dev) (`work-work` runs inside it),
 and GitHub with the `gh` CLI (`gh stack` optional). The tracker, check commands and

@@ -35,7 +35,9 @@ those edits, and the next `./install.sh` overwrites them after backing them up.
    to `~/.bashrc` keeps working.
 5. **Sets up integrations:** herdr's Claude integration, the `gh stack` extension
    (`github/gh-stack`), herdr's worktree-setup plugin, plugin marketplaces and the enabled plugins, through
-   `herdr integration`, `gh extension` and `claude plugin`.
+   `herdr integration`, `gh extension` and `claude plugin`. The repo's own herdr
+   plugin, work-status, is copied with the configs and then linked with
+   `herdr plugin link`, so a later install updates it in place.
 
 Hook scripts are managed one file at a time, because herdr keeps its own
 script in `~/.claude/hooks/`. In settings, each `hooks.<event>` is an array of

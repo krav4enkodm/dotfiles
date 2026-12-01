@@ -1,0 +1,20 @@
+id = "dotfiles.work-status"
+name = "Work status"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Where each work-plan plan and work-work run is in its pipeline"
+platforms = ["linux", "macos"]
+
+# The pane itself: a live view of ~/work-work. q closes it.
+[[panes]]
+id = "board"
+title = "Work status"
+placement = "overlay"
+command = ["node", "work-status.mjs"]
+
+# Keybindings can only invoke actions, so this action opens the pane.
+[[actions]]
+id = "open"
+title = "Show work status"
+contexts = ["workspace"]
+command = ["sh", "-c", "exec \"${HERDR_BIN_PATH:-herdr}\" plugin pane open --plugin dotfiles.work-status --entrypoint board"]

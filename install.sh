@@ -265,8 +265,17 @@ if has herdr; then
     [ "$CHECK" = 1 ] || herdr plugin install --yes tdi/herdr-worktree-setup \
       || warn "failed: herdr plugin — run: herdr plugin install tdi/herdr-worktree-setup"
   fi
+  # Linked, not installed: the configs step above already copied it from config/.
+  WORK_STATUS="$CONFIG_DIR/dotfiles/herdr-plugins/work-status"
+  if herdr plugin list 2>/dev/null | grep -q '^- dotfiles.work-status '; then
+    ok "herdr plugin work-status"
+  else
+    act link "herdr plugin work-status"
+    [ "$CHECK" = 1 ] || herdr plugin link "$WORK_STATUS" \
+      || warn "failed: herdr plugin — run: herdr plugin link $WORK_STATUS"
+  fi
 else
-  warn "herdr not found — skipping its Claude integration and plugin"
+  warn "herdr not found — skipping its Claude integration and plugins"
 fi
 
 if has gh; then

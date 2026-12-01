@@ -41,7 +41,7 @@ Everything outside the repo lives under `~/work-work/<repo>/`:
 
 ```
 ~/work-work/<repo>/
-  batch.md        the run's state (see "Running a plan")
+  batch.json      the run's state (see [Keeping track](#keeping-track))
   <ticket-id>/
     ticket.md     the ticket as worked: the tracker text plus amendments
     brief.md      what the worker was asked to do
@@ -57,17 +57,17 @@ Steps 1–3 prepare the run. Steps 4–10 run per ticket, and each ticket moves 
    - A ticket whose PR has already merged counts as merged; one whose branch already has an open PR, from an earlier run, ask whether to treat it as passed.
    - Check each remaining ticket against the Definition of Ready. If it's not ready, leave it out and name the missing parts; the tickets that depend on it are left out too.
    - A blocker outside the run must already be merged. If it isn't, leave the ticket out and say which blocker it waits for.
-2. **Work out the start gates** from the links (see [Start gates](#start-gates)), and write `batch.md`. For ticket ids not from one plan, compare the Scope sections of tickets that would run at the same time. If two change the same files, or one's "Done when" relies on another's change, ask the user: run them in sequence (recommended; the second gets a blocked-by on the first), or in parallel and accept a merge conflict on the later PR. A plan from `work-plan` has already been checked for this.
+2. **Work out the start gates** from the links (see [Start gates](#start-gates)), and write `batch.json`. For ticket ids not from one plan, compare the Scope sections of tickets that would run at the same time. If two change the same files, or one's "Done when" relies on another's change, ask the user: run them in sequence (recommended; the second gets a blocked-by on the first), or in parallel and accept a merge conflict on the later PR. A plan from `work-plan` has already been checked for this.
 3. **Discover the project specifics** from the table above, including [Dev servers](#dev-servers). Put the check commands in each brief; the validators get the same list. For a UI ticket, also put "Running the app" and "Design tool" in its brief. Before starting any UI worker, check the environment once and ask the user for everything missing in one message: the browser automation answers, its session is logged in, the app serves a page, and a production build passes if a Done-when item needs one. Check the browser and session again before handing out the app slot: it may have closed since, and a worker that finds it down halfway is blocked.
-4. **Re-check and create the worktree** for each ticket whose gate is open. Re-check its code claims only if the code in its Scope moved since planning: `git log <base> --since=<ticket last updated> --format=%h -- <paths in its Scope>` shows commits. On a blocker's branch that log includes the blocker's own commits, so a blocker that didn't touch these paths needs no re-check. If it shows commits, run the `readiness-reviewer` in single mode against the base, in parallel across tickets. Apply what it resolves from the code as amendments, ask the user its questions, and stop the ticket if it finds a blocker the user doesn't resolve. Then: `herdr worktree create --cwd <repo> --branch <branch> --base <base> --label "<ticket-id> <title>" --no-focus`, and record the commit it starts on (`git rev-parse <base>`) as its base commit in `batch.md`. Read the workspace and pane IDs from the JSON response; never guess them. For any other herdr command, check `herdr <group>` for syntax first.
+4. **Re-check and create the worktree** for each ticket whose gate is open. Re-check its code claims only if the code in its Scope moved since planning: `git log <base> --since=<ticket last updated> --format=%h -- <paths in its Scope>` shows commits. On a blocker's branch that log includes the blocker's own commits, so a blocker that didn't touch these paths needs no re-check. If it shows commits, run the `readiness-reviewer` in single mode against the base, in parallel across tickets. Apply what it resolves from the code as amendments, ask the user its questions, and stop the ticket if it finds a blocker the user doesn't resolve. Then: `herdr worktree create --cwd <repo> --branch <branch> --base <base> --label "<ticket-id> <title>" --no-focus`, and record the commit it starts on (`git rev-parse <base>`) as its base commit in `batch.json`. Read the workspace and pane IDs from the JSON response; never guess them. For any other herdr command, check `herdr <group>` for syntax first.
 5. **Start the worker:** `herdr agent start <ticket-id-lowercase> --kind claude --pane <root pane> -- --name "<ticket-id> <title>"`. The name is what the session is listed as in Remote Control on the phone and web. Write `brief.md` from [worker-brief.md](references/worker-brief.md), then send `herdr agent prompt <name> "Read <path>/brief.md and follow it."`. Start every ticket whose gate is open before waiting on any of them.
-6. **Wait for the workers.** Run one `herdr agent wait <name>` per worker in the background (Bash `run_in_background`), so you're notified as each one finishes. On each notification, re-read `batch.md`, then the last lines of that worker's pane and its `report.md`:
+6. **Wait for the workers.** Run one `herdr agent wait <name>` per worker in the background (Bash `run_in_background`), so you're notified as each one finishes. On each notification, re-read `batch.json`, then the last lines of that worker's pane and its `report.md`:
    - `WORK-WORK: DONE` → go to step 7 for that ticket.
    - `WORK-WORK: NEEDS-APP` (single app slot only) → queue it for the slot. When it's its turn, tell the worker "The app is yours. Stop it when you're done." and wait again. Any later marker releases the slot.
    - `WORK-WORK: BLOCKED` → show the user the question exactly as written, prefixed with the ticket id, with a herdr notification (`--sound request`). Ask about one ticket at a time, oldest first. Write the answer into `ticket.md` as an amendment, then send the worker the answer, tell it `ticket.md` changed, and wait again. If the answer changes the plan itself, see [Changing the plan mid-run](#changing-the-plan-mid-run).
    - **Idle with no marker, or blocked on a permission prompt** → read the pane, tell the user which ticket it is and what it's waiting on, and don't answer approval dialogs for them.
 
-   Update `batch.md` after every transition, and post its table in a few lines (ticket, state, PR), so the user never has to ask how it's going.
+   Update `batch.json` after every transition, and post the tickets' states in a few lines (ticket, state, PR), so the user never has to ask how it's going.
 7. **Validate.** Start the independent agents in the background, all at once: three for a ticket with a Design section, two for any other. Give none of them anything the worker wrote: no report, no summary.
    - **`ticket-validator`**: does the branch implement the ticket? Give it the current text of `ticket.md`, the worktree path, the base ref and the check commands. It reads the code and runs the checks; it needs no browser, so it never waits for the app slot.
    - **`rules-reviewer`**: does the changed code follow the coding rules that apply to it (the user's and the repo's CLAUDE.md, AGENTS.md and rule files)? Give it the worktree path, the base ref, and the ticket's Scope and Out of scope. Not the list of rules: it finds them from the changed files itself. It needs no browser either.
@@ -108,33 +108,52 @@ A chain of single-blocker tickets becomes a `gh stack` when each worker opens it
 
 ### Rebasing dependents
 
-A dependent started on its blocker's branch, at the base commit recorded in `batch.md`. Its own commits are always `<base commit>..<branch>`, whatever happened to the blocker since. When the blocker's branch changes:
+A dependent started on its blocker's branch, at the base commit recorded in `batch.json`. Its own commits are always `<base commit>..<branch>`, whatever happened to the blocker since. When the blocker's branch changes:
 
 - **The blocker only gained commits on top** (the usual case: fixes after review; `git merge-base --is-ancestor <base commit> origin/<blocker branch>` succeeds): do nothing. The dependent's PR still shows only its own commits, and it catches up when the blocker merges. The exception is a change that amended the dependent's ticket (a shared contract, see [Amending the ticket](#amending-the-ticket)): then rebase it onto the blocker branch, as below.
 - **The blocker's branch was rewritten** (it was rebased onto its own blocker's merge, so the check above fails): tell each dependent's worker `git fetch && git rebase --onto origin/<blocker branch> <base commit> <branch>`.
 - **The blocker merged:** tell each dependent's worker `git fetch && git rebase --onto origin/<default branch> <base commit> <branch>`. Its base becomes the default branch, or the next open blocker for a fan-in ticket.
 
-After a rebase, record the new base commit in `batch.md`; the worker reruns the checks, and the dependent is validated again (step 7, against its new base). A worker that can't resolve a conflict inside its own Scope ends with `WORK-WORK: BLOCKED`. Its own dependents follow in turn, once it passes again.
+After a rebase, record the new base commit in `batch.json`; the worker reruns the checks, and the dependent is validated again (step 7, against its new base). A worker that can't resolve a conflict inside its own Scope ends with `WORK-WORK: BLOCKED`. Its own dependents follow in turn, once it passes again.
 
 ### Changing the plan mid-run
 
 An amendment can change the plan itself: a ticket turns out to need a new blocker, or the work needs a new ticket. Then:
 1. Pause the tickets downstream of the change: don't start them, and tell their workers to hold. The rest of the run carries on.
 2. Propose the change to the user: the new link, or a new ticket drafted with the template in [definition-of-ready.md](../work-plan/references/definition-of-ready.md), with its wave.
-3. On their OK, create the ticket or link in the tracker, update the plan's wave table and `batch.md`, and resume the paused tickets under their new gates.
+3. On their OK, create the ticket or link in the tracker, update the plan's wave table and `batch.json`, and resume the paused tickets under their new gates.
 
 ### Dev servers
 
 Running several UI tickets at once needs the app running more than once.
 
-- **One per worktree,** when the repo's dev command takes a port (a `PORT` variable, a `--port` flag) and nothing ties the app to one URL: an auth callback, a CORS allowlist, a cookie bound to a port. Give each UI ticket its own free port (check with `ss -ltn`), and record it in its brief and in `batch.md`. Each worker starts and stops its own server; its design validator and demo use that port.
+- **One per worktree,** when the repo's dev command takes a port (a `PORT` variable, a `--port` flag) and nothing ties the app to one URL: an auth callback, a CORS allowlist, a cookie bound to a port. Give each UI ticket its own free port (check with `ss -ltn`), and record it in its brief and in `batch.json`. Each worker starts and stops its own server; its design validator and demo use that port.
 - **A single app slot** otherwise, or when you can't tell. The coordinator hands the app to one holder at a time, first come first served: a worker asks with `WORK-WORK: NEEDS-APP` and gives it back by stopping the app and ending its turn; a design validator holds it while it runs; a worker in Finish holds it from when you send Finish until it reports done, if its ticket has "Manual test" cases.
 
 Either way, every session drives the same browser, so each agent opens its own tab and works only in tabs it opened. If the user's own dev server is already on a port, use it or pick another port; never kill it.
 
 ### Keeping track
 
-- **`batch.md`** keeps the run alive across a long session and context compaction. One row per ticket: id, wave, blocked by, branch, base, base commit, worker name, pane, port, state (waiting / working / needs-app / blocked / validating / fixing round n / finishing / done / stopped / paused), PR link. Under the table: who holds the app slot and who's queued, and which merges are being watched. Re-read it before acting on any notification.
+- **`batch.json`** keeps the run alive across a long session and context compaction. Re-read it before acting on any notification. The work-status herdr plugin (`prefix+i`) reads it to show the run, so keep to this shape and write the whole file each time:
+
+  ```json
+  {
+    "repo": "web",
+    "plan": "~/work-work/plans/members-page",
+    "updated": "2026-12-01T10:00:00Z",
+    "tickets": [
+      { "id": "03", "title": "Members endpoint", "wave": 2, "blocked_by": ["01"],
+        "branch": "03-members-endpoint", "base": "01-members-api-contract", "base_commit": "d4e5f6a",
+        "worker": "03", "pane": "w4:p1", "port": null,
+        "state": "fixing", "round": 1, "pr": null, "note": null }
+    ],
+    "app_slot": { "holder": "04", "queue": ["05"] },
+    "watching": ["01"],
+    "notes": ["03: answer to the worker's question, written back to the tracker"]
+  }
+  ```
+
+  `plan` is the plan folder or tracker container, or `null` for loose ticket ids. `state` is one of `waiting`, `working`, `needs-app`, `blocked`, `validating`, `fixing`, `finishing`, `done`, `stopped`, `paused`; `round` counts fix rounds. `worker` is the herdr agent name, `pr` the PR URL, `note` one short line the view shows next to the ticket (the open question while `blocked`, the reason while `stopped`). `app_slot` is `null` with one dev server per worktree. `watching` lists the tickets whose merge the loop watches; `notes` holds whatever else the run must remember.
 - **One ticket's trouble stays its own.** A blocked, failing or stopped ticket only holds up the tickets that depend on it.
 
 ## Iterating after review
