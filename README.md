@@ -123,10 +123,13 @@ skills and agents listed above.
 
 ```
 /work-plan  →  recon → brief ✋ → contracts ✋ → split → review (max 3 rounds) ✋ → tickets + wave table in the tracker
-/work-work  →  per ticket, once its blockers pass (or merge, for 2+): ticket.md → herdr worktree → worker Claude → ticket, rules and design validators in parallel → draft PR + demo media
+/work-work  →  per ticket, once its blockers pass (or merge, for 2+): ticket.md → herdr worktree → worker Claude → ticket, rules and design validators in parallel → draft PR + manual-test video
 you         →  review and merge the draft PRs; iterate in the worker panes or via PR comments
 /work-clean →  remove the worktrees, workspaces and local branches of merged PRs
 ```
+
+The whole flow, with who acts at each step and every loop, is drawn in
+[docs/workflow.md](docs/workflow.md).
 
 ✋ marks the gates where `work-plan` stops for your approval. Every phase runs
 in a forked context and reads only the plan folder, so a plan survives `/clear`
