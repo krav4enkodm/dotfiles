@@ -12,7 +12,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { createGitHub, readHerdr, readPlans, readRuns, readWorkerStatus } from './sources.mjs';
+import { createGitHub, readHerdr, readLastMessage, readPlans, readRuns, readWorkerStatus } from './sources.mjs';
 import { buildModel } from './model.mjs';
 import { renderDetail, renderMain } from './view.mjs';
 
@@ -37,7 +37,10 @@ function collect() {
   return buildModel({
     plans: readPlans(root, planScript),
     runs: readRuns(root),
-    sources: { herdr: herdr ? readHerdr(herdr) : null, github, statusOf: readWorkerStatus },
+    sources: {
+      herdr: herdr ? readHerdr(herdr) : null, github, statusOf: readWorkerStatus,
+      lastMessageOf: (agent) => (herdr ? readLastMessage(herdr, agent) : null),
+    },
   });
 }
 

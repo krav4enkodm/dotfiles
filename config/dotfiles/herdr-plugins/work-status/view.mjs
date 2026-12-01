@@ -64,7 +64,7 @@ const tildify = (p) => {
 const LABEL_W = 11;
 const STRIP_W = 29;
 const AGENT_W = 11;
-const STAGE_MARK = { done: ['green', '✓'], current: ['yellow bold', '●'], todo: ['dim', '○'], skip: ['dim', '–'] };
+const STAGE_MARK = { done: ['green', '✓'], current: ['yellow bold', '●'], todo: ['dim', '○'], skip: ['dim', '–'], unknown: ['yellow', '?'] };
 const PHASE_BAR = {
   merged: ['green', '█'], review: ['blue', '▓'], working: ['yellow', '▒'], paused: ['red', '▒'],
   stopped: ['red', '▒'], waiting: ['dim', '░'], todo: ['dim', '░'], closed: ['dim', '·'],
@@ -277,7 +277,8 @@ export function renderDetail(t, { width, color = true, now = Date.now() }) {
     t.run && `${t.run.file.split('/').pop()} ${age(now - t.run.mtime)} ago`,
   ].filter(Boolean);
   if (updated.length) lines.push(row('updated', seg('dim', updated.join(' · '))));
-  if (!t.status && t.phase === 'working') lines.push(row('', seg('dim', 'no status.json: the worker started before workers wrote one')));
+  if (t.lastMessage) lines.push(row('last said', seg('', t.lastMessage)));
+  if (!t.status && t.phase === 'working') lines.push(row('', seg('dim', 'no status.json: the worker started before workers wrote one, so its step isn\'t known')));
   lines.push([], [seg('dim', '  esc back · q close')]);
   return { lines: lines.map((l) => paint(cut(l, width), { color })) };
 }

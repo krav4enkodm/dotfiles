@@ -6,7 +6,8 @@
 //          or the ticket table of batch*.md from coordinators started before it.
 //          batch-<name>.* files are earlier runs in the same repo.
 // Workers: ~/work-work/<repo>/<ticket-id>/status.json, written by each worker.
-// Live:    `herdr agent list` and `herdr workspace list`.
+// Live:    `herdr agent list` and `herdr workspace list`; for a worker without
+//          status.json, its latest message from `herdr agent read`.
 // GitHub:  `gh pr view` per PR, at most once a minute each, in the background.
 
 import fs from 'node:fs';
@@ -188,6 +189,33 @@ export function readHerdr(herdr) {
   return new Map(agents.filter((a) => a.name).map((a) => [
     a.name, { status: a.agent_status, pane: a.pane_id, workspaceLabel: labels.get(a.workspace_id) ?? null },
   ]));
+}
+
+// Claude Code marks each message and each tool call with "● "; tool calls read
+// "● Running 1 shell command…", "● Read 2 files", and aren't what it's doing.
+const TOOL_LINE = /^\w+ \d+ \w+|…$/;
+const LAST_MESSAGE_EVERY_MS = 10_000;
+const lastMessages = new Map();
+
+export function readLastMessage(herdr, agent) {
+  const hit = lastMessages.get(agent);
+  if (hit && Date.now() - hit.at < LAST_MESSAGE_EVERY_MS) return hit.text;
+  // herdr can only read a busy agent's visible screen, where long messages wrap
+  // onto lines indented by two spaces.
+  const r = spawnSync(herdr, ['agent', 'read', agent, '--source', 'visible'], { encoding: 'utf8', timeout: 3000 });
+  const messages = [];
+  for (const line of (r.stdout ?? '').split('\n')) {
+    const start = line.match(/^● (.+)/)?.[1];
+    if (start) messages.push(start.trim());
+    else if (messages.at(-1) && /^ {2}[^\s⎿]/.test(line)) messages[messages.length - 1] += ` ${line.trim()}`;
+    else if (messages.length && line.trim() === '') messages.push('');
+  }
+  const text = messages
+    .map((m) => m.replace(/\s+·\s+summary$/, ''))
+    .filter((m) => m && !TOOL_LINE.test(m))
+    .at(-1) ?? null;
+  lastMessages.set(agent, { at: Date.now(), text });
+  return text;
 }
 
 // --------------------------------------------------------------------- GitHub

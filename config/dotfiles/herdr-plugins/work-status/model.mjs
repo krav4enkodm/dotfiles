@@ -37,15 +37,19 @@ function phaseOf(t) {
 function stageIndex(t) {
   if (t.phase === 'merged') return STAGES.length;
   if (t.state === 'validating') return 1;
-  if (t.state === 'done' && t.live?.status === 'working' && !t.status?.step) return 0;
   if (t.live?.status === 'working' && t.status?.step in STAGE_OF_STEP) return STAGE_OF_STEP[t.status.step];
   if (t.state === 'finishing') return t.status?.step === 'pr' ? 3 : 2;
   if (t.state === 'done') return STAGES.length;
   return t.phase === 'working' ? 0 : -1;
 }
 
-// Each stage as done, current, todo or skip (no manual test to record).
+// The batch says the ticket isn't being worked on, yet its worker is busy, and
+// no status.json says on what: the stage can't be known, only guessed.
+const isStageUnknown = (t) => !t.status && t.live?.status === 'working' && !ACTIVE.has(t.state);
+
+// Each stage as done, current, todo, skip (no manual test to record) or unknown.
 function stagesOf(t) {
+  if (isStageUnknown(t)) return STAGES.map((stage) => (stage === 'PR' && t.pr ? 'done' : 'unknown'));
   const at = stageIndex(t);
   return STAGES.map((stage, i) => {
     if (stage === 'video' && t.status?.manual_test === 'none') return 'skip';
@@ -85,8 +89,8 @@ function doingOf(t, now) {
     const since = Math.min(...running.map((c) => Date.parse(c.since) || now));
     parts.push(`${running.map((c) => c.name).join(', ')} running ${age(now - since)}`);
   }
+  if (!parts.length && t.lastMessage) parts.push(t.lastMessage);
   if (!parts.length && t.note) parts.push(t.note);
-  if (t.state === 'done' && t.live?.status === 'working') parts.push('working again after done');
   return parts.join(' · ') || t.state || '';
 }
 
@@ -123,6 +127,7 @@ function ticketView({ group, row, match, sources, now }) {
   const live = rt.worker ? sources.herdr?.get(rt.worker) : undefined;
   const status = run ? sources.statusOf(run.dir, id) : null;
   const pr = rt.pr ?? status?.pr ?? null;
+  const lastMessage = !status && live?.status === 'working' ? sources.lastMessageOf(rt.worker) : null;
   const t = {
     key: `${group}:${id}`, id, planId: row?.id ?? null,
     title: row?.title || rt.title || titleFromLabel(live?.workspaceLabel, id) || '',
@@ -130,7 +135,7 @@ function ticketView({ group, row, match, sources, now }) {
     blockedBy: row?.blockedBy ?? (rt.blocked_by ?? []).map(String),
     state: rt.state ?? null, round: rt.round ?? null, note: rt.note ?? null, question: rt.question ?? null,
     validators: rt.validators ?? null, worker: rt.worker ?? null, pane: rt.pane ?? null, branch: rt.branch ?? null,
-    since: Date.parse(rt.since) || null, run, live, status, pr, gh: pr ? sources.github.get(pr) : null,
+    since: Date.parse(rt.since) || null, run, live, status, lastMessage, pr, gh: pr ? sources.github.get(pr) : null,
   };
   t.phase = phaseOf(t);
   t.stages = stagesOf(t);
