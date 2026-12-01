@@ -55,23 +55,21 @@ flowchart TD
   classDef agent fill:#8839ef22,stroke:#8839ef,stroke-width:2px
   classDef worker fill:#40a02b22,stroke:#40a02b,stroke-width:2px
 
-  start(["/work-work &lt;plan&gt;"]):::you
+  start(["/work-work #lt;plan#gt;"]):::you
   gate["<b>Gate opens</b><br/>worktree on its base"]:::claude
   implement["<b>Implement</b><br/>tests first, commit"]:::worker
-  answer(["You answer the question"]):::you
   validate["<b>Validators in parallel</b><br/>ticket · rules · design"]:::agent
   fix["<b>Fix</b><br/>every gap list, at most 2 rounds"]:::worker
   record["<b>Record the manual test</b><br/>every case, on staging"]:::worker
   pr(["Draft PR with verdicts + video"]):::worker
 
   start --> gate --> implement
-  implement -- "BLOCKED" --> answer
-  answer -- "into ticket.md" --> implement
+  implement -- "BLOCKED: you answer, into ticket.md" --> implement
   implement -- "DONE" --> validate
   validate -- "any FAIL" --> fix --> validate
   validate -- "all PASS" --> record --> pr
-  record -- "a case fails" --> answer
-  validate -. "PASS opens dependents' gates" .-> gate
+  record -- "a case fails: BLOCKED" --> implement
+  validate -. "PASS opens the next gates" .-> gate
 ```
 
 - Every ticket whose gate is open runs at the same time. A ticket with no open
