@@ -12,29 +12,30 @@ How an idea becomes merged code with `work-plan`, `work-work`, `pr-review` and
 ## 1 · Plan: `/work-plan`
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260, "rankSpacing": 40, "nodeSpacing": 40}}}%%
 flowchart TD
   classDef you fill:#fe640b22,stroke:#fe640b,stroke-width:2px
   classDef claude fill:#1e66f522,stroke:#1e66f5,stroke-width:2px
   classDef agent fill:#8839ef22,stroke:#8839ef,stroke-width:2px
 
   idea(["Idea or rough ticket"]):::you
-  recon["Recon<br/>map repos and design"]:::claude
+  recon["<b>Recon</b><br/>map the repos and the design"]:::claude
   explore["Explore agent<br/>one per repo"]:::agent
-  brief["Brief<br/>flows, rules, data map"]:::claude
-  okBrief{{"✋ Approve the brief"}}:::you
-  contracts["Contracts<br/>shared API, types, props"]:::claude
-  okContracts{{"✋ Approve contracts"}}:::you
-  split["Split<br/>tickets, waves, manual tests"]:::claude
-  review["Review<br/>one readiness round"]:::claude
+  brief["<b>Brief</b><br/>flows, rules, data map"]:::claude
+  contracts["<b>Contracts</b><br/>shared API, types, props"]:::claude
+  split["<b>Split</b><br/>tickets, waves, manual tests"]:::claude
+  review["<b>Review</b><br/>one readiness round"]:::claude
   readiness["readiness-reviewer<br/>per ticket + across"]:::agent
-  okPublish{{"✋ Approve and publish"}}:::you
-  published(["Tickets + wave table<br/>in the tracker"]):::claude
+  published(["Tickets + wave table in the tracker"]):::claude
 
-  idea --> recon --> brief --> okBrief --> contracts --> okContracts --> split
+  idea --> recon --> brief
   recon <-.-> explore
+  brief -- "✋ you approve" --> contracts
+  contracts -- "✋ you approve" --> split
   split -- "until plan.mjs check passes" --> split
-  split --> review --> okPublish --> published
+  split --> review
   review <-.-> readiness
+  review -- "✋ you approve and publish" --> published
 ```
 
 - A task (one PR) skips contracts. Existing tickets go straight to review.
@@ -47,6 +48,7 @@ flowchart TD
 ## 2 · Build: `/work-work`, per ticket
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260, "rankSpacing": 40, "nodeSpacing": 40}}}%%
 flowchart TD
   classDef you fill:#fe640b22,stroke:#fe640b,stroke-width:2px
   classDef claude fill:#1e66f522,stroke:#1e66f5,stroke-width:2px
@@ -54,24 +56,22 @@ flowchart TD
   classDef worker fill:#40a02b22,stroke:#40a02b,stroke-width:2px
 
   start(["/work-work &lt;plan&gt;"]):::you
-  gate["Gate opens<br/>worktree on its base"]:::claude
-  implement["Implement<br/>tests first, commit"]:::worker
-  marker{"Worker's marker"}:::claude
-  answer{{"✋ Answer the question"}}:::you
-  validate["Validators in parallel<br/>ticket · rules · design"]:::agent
-  verdict{"All PASS?"}:::claude
-  fix["Fix every gap list<br/>at most 2 rounds"]:::worker
-  record["Record the manual test<br/>every case, on staging"]:::worker
-  pr(["Draft PR<br/>verdicts + video"]):::worker
+  gate["<b>Gate opens</b><br/>worktree on its base"]:::claude
+  implement["<b>Implement</b><br/>tests first, commit"]:::worker
+  answer(["You answer the question"]):::you
+  validate["<b>Validators in parallel</b><br/>ticket · rules · design"]:::agent
+  fix["<b>Fix</b><br/>every gap list, at most 2 rounds"]:::worker
+  record["<b>Record the manual test</b><br/>every case, on staging"]:::worker
+  pr(["Draft PR with verdicts + video"]):::worker
 
-  start --> gate --> implement --> marker
-  marker -- "BLOCKED" --> answer
-  answer -- "written into ticket.md" --> implement
-  marker -- "DONE" --> validate --> verdict
-  verdict -- "FAIL" --> fix --> validate
-  verdict -- "PASS" --> record --> pr
+  start --> gate --> implement
+  implement -- "BLOCKED" --> answer
+  answer -- "into ticket.md" --> implement
+  implement -- "DONE" --> validate
+  validate -- "any FAIL" --> fix --> validate
+  validate -- "all PASS" --> record --> pr
   record -- "a case fails" --> answer
-  verdict -. "PASS opens dependents' gates" .-> gate
+  validate -. "PASS opens dependents' gates" .-> gate
 ```
 
 - Every ticket whose gate is open runs at the same time. A ticket with no open
@@ -84,6 +84,7 @@ flowchart TD
 ## 3 · Review, merge, clean up
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260, "rankSpacing": 40, "nodeSpacing": 40}}}%%
 flowchart TD
   classDef you fill:#fe640b22,stroke:#fe640b,stroke-width:2px
   classDef claude fill:#1e66f522,stroke:#1e66f5,stroke-width:2px
@@ -91,17 +92,17 @@ flowchart TD
   classDef worker fill:#40a02b22,stroke:#40a02b,stroke-width:2px
 
   pr(["Draft PR"]):::worker
-  reviewPr{{"✋ Review the PR<br/>diff, verdicts, video"}}:::you
-  second["/pr-review<br/>pr-reviewer agent"]:::agent
-  amend["Amend ticket.md<br/>worker applies, validated again"]:::worker
-  merge{{"✋ Mark ready, merge"}}:::you
-  watch["Merge watch<br/>dependents rebase"]:::claude
-  clean(["/work-clean<br/>remove merged worktrees"]):::you
+  reviewPr(["You review: diff, verdicts, video"]):::you
+  second["<b>/pr-review</b><br/>pr-reviewer agent, never posts"]:::agent
+  amend["<b>Amend ticket.md</b><br/>worker applies, validated again"]:::worker
+  merge(["You mark it ready and merge"]):::you
+  watch["<b>Merge watch</b><br/>dependents rebase"]:::claude
+  clean(["/work-clean: remove merged worktrees"]):::you
 
   pr --> reviewPr
-  reviewPr -. "second opinion, never posts" .-> second
+  reviewPr -. "second opinion" .-> second
   reviewPr -- "ask for changes" --> amend --> pr
-  reviewPr -- "approve" --> merge
+  reviewPr -- "✋ approve" --> merge
   merge --> watch
   merge --> clean
 ```
