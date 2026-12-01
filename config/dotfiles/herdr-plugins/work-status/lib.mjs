@@ -2,8 +2,10 @@
 //
 // Plans: ~/work-work/plans/<slug>/, read through `plan.mjs status --json`, so
 // the phase list comes from the plan itself, not from here.
-// Runs:  ~/work-work/<repo>/batch.json, written by the work-work coordinator.
-// Live:  `herdr agent list`, for what each run's workers are doing right now;
+// Runs:  ~/work-work/<repo>/batch.json, written by the work-work coordinator,
+//        or the ticket table of batch.md from coordinators started before it.
+// Live:  `herdr agent list` and `herdr workspace list`, for what each worker is
+//        doing right now and its workspace label ("<ticket-id> <title>");
 //        without herdr (agents is null) the column stays empty.
 
 import fs from 'node:fs';
@@ -19,6 +21,7 @@ const STAGE_OF = {
   validating: 1, finishing: 2, done: 4, stopped: -1,
 };
 const FINISHED = new Set(['done', 'stopped']);
+const STATES = ['waiting', 'working', 'needs-app', 'blocked', 'validating', 'fixing', 'finishing', 'done', 'stopped', 'paused'];
 
 // ---------------------------------------------------------------- collecting
 
@@ -57,34 +60,76 @@ function readPlan(dir, planScript) {
   return plan;
 }
 
+// batch.md's state cells start with a state and may go on in prose:
+// "fixing round 2", "done (no demo: …)", "paused: waiting for the login file".
+const STATE_CELL = new RegExp(`^(${STATES.join('|')})\\b(?:\\s+round\\s+(\\d+))?[\\s:,(—-]*(.*?)\\)?$`, 'i');
+const cellValue = (cell) => (cell === '' || cell === '—' || cell === '-' ? null : cell);
+
+export function parseBatchMarkdown(text) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => /^\|\s*Ticket\s*\|/i.test(l));
+  if (start < 0) return null;
+  const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+  const header = cells(lines[start]).map((h) => h.toLowerCase());
+  const rows = [];
+  for (const line of lines.slice(start + 2)) {
+    if (!line.trim().startsWith('|')) break;
+    rows.push(cells(line));
+  }
+  const tickets = rows.map((row) => {
+    const get = (column) => cellValue(row[header.indexOf(column)] ?? '');
+    const state = get('state') ?? '';
+    const match = state.match(STATE_CELL);
+    return {
+      id: get('ticket'), wave: get('wave'),
+      blocked_by: (get('blocked by') ?? '').split(/[,\s]+/).filter(Boolean),
+      worker: get('worker'),
+      state: match ? match[1].toLowerCase() : state,
+      round: match?.[2] ? Number(match[2]) : null,
+      note: match?.[3] || null,
+      pr: get('pr')?.match(/^https?:\/\/\S+/)?.[0] ?? null,
+    };
+  });
+  return { plan: text.match(/^Plan:\s*(\S+)/m)?.[1] ?? null, tickets };
+}
+
+const isActive = (tickets) => tickets.some((t) => !FINISHED.has(t.state));
+
 function readRun(dir) {
   const name = path.basename(dir);
-  const file = path.join(dir, 'batch.json');
-  if (!isFile(file)) {
-    return isFile(path.join(dir, 'batch.md')) ? { name, mtime: latestMtime(dir), legacy: true, active: false } : null;
+  const jsonFile = path.join(dir, 'batch.json');
+  const markdownFile = path.join(dir, 'batch.md');
+  if (isFile(jsonFile)) {
+    const mtime = fs.statSync(jsonFile).mtimeMs;
+    try {
+      const b = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
+      const tickets = Array.isArray(b.tickets) ? b.tickets : [];
+      return {
+        name: b.repo || name, plan: b.plan ?? null, mtime, tickets,
+        appSlot: b.app_slot ?? null, watching: b.watching ?? [], active: isActive(tickets),
+      };
+    } catch (e) {
+      return { name, mtime, error: `batch.json: ${e.message}`, active: true };
+    }
   }
-  const mtime = fs.statSync(file).mtimeMs;
-  try {
-    const b = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const tickets = Array.isArray(b.tickets) ? b.tickets : [];
-    return {
-      name: b.repo || name, plan: b.plan ?? null, mtime, tickets,
-      appSlot: b.app_slot ?? null, watching: b.watching ?? [],
-      active: tickets.some((t) => !FINISHED.has(t.state)),
-    };
-  } catch (e) {
-    return { name, mtime, error: `batch.json: ${e.message}`, active: true };
-  }
+  if (!isFile(markdownFile)) return null;
+  const mtime = fs.statSync(markdownFile).mtimeMs;
+  const parsed = parseBatchMarkdown(fs.readFileSync(markdownFile, 'utf8'));
+  if (!parsed) return { name, mtime, error: 'batch.md has no ticket table', active: true };
+  return { name, mtime, ...parsed, fromMarkdown: true, appSlot: null, watching: [], active: isActive(parsed.tickets) };
+}
+
+function herdrJson(herdr, args) {
+  const r = spawnSync(herdr, args, { encoding: 'utf8', timeout: 3000 });
+  try { return JSON.parse(r.stdout).result; } catch { return null; }
 }
 
 function readAgents(herdr) {
-  const r = spawnSync(herdr, ['agent', 'list'], { encoding: 'utf8', timeout: 3000 });
-  try {
-    const named = JSON.parse(r.stdout).result.agents.filter((a) => a.name);
-    return new Map(named.map((a) => [a.name, a.agent_status]));
-  } catch {
-    return null;
-  }
+  const agents = herdrJson(herdr, ['agent', 'list'])?.agents;
+  if (!agents) return null;
+  const labels = new Map((herdrJson(herdr, ['workspace', 'list'])?.workspaces ?? []).map((w) => [w.workspace_id, w.label]));
+  const named = agents.filter((a) => a.name);
+  return new Map(named.map((a) => [a.name, { status: a.agent_status, workspaceLabel: labels.get(a.workspace_id) ?? null }]));
 }
 
 export function collect({ root, planScript, herdr }) {
@@ -133,6 +178,17 @@ function spread(left, right, width) {
   const gap = width - len(left) - len(right);
   return gap >= 2 ? [...left, ['', ' '.repeat(gap)], ...right] : left;
 }
+
+const tildify = (p) => {
+  const home = process.env.HOME;
+  return home && p.startsWith(home) ? `~${p.slice(home.length)}` : p;
+};
+
+// work-work labels each worker's workspace "<ticket-id> <title>".
+const titleFromLabel = (label, id) => {
+  const prefix = `${id} `;
+  return label?.toLowerCase().startsWith(prefix.toLowerCase()) ? label.slice(prefix.length) : null;
+};
 
 const prRef = (pr) => (pr ? `#${String(pr).match(/(\d+)\/?$/)?.[1] ?? pr}` : '');
 
@@ -200,16 +256,14 @@ const AGENT_STYLE = { working: 'yellow', blocked: 'red', idle: 'dim', done: 'gre
 
 function renderRun(run, agents, width) {
   const title = [['cyan bold', 'RUN  '], ['bold', run.name]];
-  if (run.legacy) {
-    return [[['yellow', `! RUN  ${run.name}  `], ['dim', 'only batch.md: its coordinator runs the old work-work; ask it to re-read the skill and switch to batch.json']]];
-  }
   if (run.error) return [[...title, ['red', `  ${run.error}`]]];
   const done = run.tickets.filter((t) => t.state === 'done').length;
   const stopped = run.tickets.filter((t) => t.state === 'stopped').length;
   const tally = `${done}/${run.tickets.length} done${stopped ? `, ${stopped} stopped` : ''}`;
   if (!run.active) return [[['green', '✓ '], ['dim', `RUN  ${run.name}  ${tally}`]]];
 
-  const lines = [spread([...title, ['dim', run.plan ? `  ${run.plan}` : '']], [['bold', tally]], width)];
+  const source = run.fromMarkdown ? '  from batch.md' : '';
+  const lines = [spread([...title, ['dim', `${run.plan ? `  ${tildify(run.plan)}` : ''}${source}`]], [['bold', tally]], width)];
   // Columns: wave, ticket, stage strip, state, live agent, info. Info (the PR,
   // the blockers or the open question) gets its full length first; the ticket
   // title takes what is left.
@@ -227,13 +281,14 @@ function renderRun(run, agents, width) {
   for (const t of run.tickets) {
     const label = t.state === 'fixing' && t.round ? `fixing r${t.round}` : t.state;
     const live = t.worker && agents?.get(t.worker);
+    const title = t.title ?? titleFromLabel(live?.workspaceLabel, t.id);
     const strip = stageStrip(t.state);
     lines.push([
       ['', '  '], ['dim', fit(t.wave ?? '', fixed.wave)],
-      ['', fit(`${t.id} ${t.title ?? ''}`, ticketW)],
+      ['', fit(title ? `${t.id} ${title}` : t.id, ticketW)],
       ...strip, ['', ' '.repeat(Math.max(fixed.stage - len(strip), 1))],
       [STATE_STYLE[t.state] ?? '', fit(label, fixed.state)],
-      live ? [AGENT_STYLE[live] ?? '', fit(`● ${live}`, fixed.agent)] : ['dim', fit(t.worker && agents ? '○ gone' : '', fixed.agent)],
+      live ? [AGENT_STYLE[live.status] ?? '', fit(`● ${live.status}`, fixed.agent)] : ['dim', fit(t.worker && agents ? '○ gone' : '', fixed.agent)],
       [t.pr ? 'green' : 'dim', infoOf(t)],
     ]);
   }
@@ -245,8 +300,7 @@ function renderRun(run, agents, width) {
 }
 
 export function render(model, { width, color = true, now = new Date(), scroll = 0, height = Infinity }) {
-  const home = process.env.HOME;
-  const root = home && model.root.startsWith(home) ? `~${model.root.slice(home.length)}` : model.root;
+  const root = tildify(model.root);
   const clock = now.toTimeString().slice(0, 8);
   const head = spread([['bold', 'work-status '], ['dim', root]], [['dim', `${clock}  j/k scroll · r refresh · q close`]], width);
 

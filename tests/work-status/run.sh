@@ -61,8 +61,15 @@ echo '{' >"$TMP/root/web/batch.json"
 OUT="$(frame)"
 expect "broken batch.json is reported" "batch.json:"
 
-mkdir -p "$TMP/root/old" && echo '# batch' >"$TMP/root/old/batch.md"
+mkdir -p "$TMP/root/api" && cp "$HERE/fixtures/api-batch.md" "$TMP/root/api/batch.md"
 OUT="$(frame)"
-expect "batch.md-only run says how to switch" "RUN  old  only batch.md: its coordinator runs the old work-work"
+expect "a batch.md run is read from its ticket table" "RUN  api  ~/work-work/plans/members-page  from batch.md"
+expect "batch.md state prose becomes the note" "waiting for the staging login file"
+expect "batch.md fix rounds are read" "fixing r2"
+expect "batch.md PR links are read" "#7"
+
+echo '# batch, no table yet' >"$TMP/root/api/batch.md"
+OUT="$(frame)"
+expect "batch.md without a ticket table is reported" "batch.md has no ticket table"
 
 exit "$FAILED"

@@ -138,7 +138,8 @@ shows where a plan stands.
 In herdr, `prefix+i` opens the work-status pane: each plan's phases, and each
 run's tickets on a work › check › finish › PR strip with their state, live agent
 and PR. It reads the plan folders through `plan.mjs status` and each run's
-`~/work-work/<repo>/batch.json`, and refreshes every 2 seconds; `q` closes it.
+`~/work-work/<repo>/batch.json` (or the ticket table in `batch.md`, for runs
+started before `batch.json`), and refreshes every 2 seconds; `q` closes it.
 
 Fixed assumptions: Claude Code, [herdr](https://herdr.dev) (`work-work` runs inside it),
 and GitHub with the `gh` CLI (`gh stack` optional). The tracker, check commands and
