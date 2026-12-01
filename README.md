@@ -54,7 +54,7 @@ install (after a backup to `~/.claude/backups/`). How the installer works and wh
 | `work-plan-contracts` | Phase of `work-plan`: fixes the shapes parallel tickets share (API, view-models, props, fixtures) before any ticket exists. | `work-plan` (`plan-files.md`) |
 | `work-plan-split` | Phase of `work-plan`: cuts brief and contracts into ticket drafts and waves, until `plan.mjs check` passes. | `work-plan` (`plan-files.md`, `definition-of-ready.md`, `design.md`) |
 | `work-plan-review` | Phase of `work-plan`: one readiness-review round per run, fixing what the code settles and recording the rest as questions. | `work-plan` (`review-checklist.md`, `definition-of-ready.md`), `readiness-reviewer` agent |
-| `work-work` | Runs only as `/work-work`. Runs a plan or a set of ready tickets: each ticket starts in its own herdr worktree with a separate Claude worker as soon as its blockers allow, is checked in parallel by independent agents against its ticket, the coding rules and, for UI tickets, the design, and gets a draft PR. | `work-plan` (`definition-of-ready.md`, `trackers.md`, `design.md`), `ticket-validator`, `rules-reviewer` and `design-validator` agents, herdr |
+| `work-work` | Runs only as `/work-work`. Runs a plan or a set of ready tickets: each ticket starts in its own herdr worktree with a separate Claude worker as soon as its blockers allow, is checked in parallel by independent agents against its ticket, the coding rules and, for UI tickets, the design, and gets a draft PR. | `work-plan` (`definition-of-ready.md`, `trackers.md`, `design.md`), `ticket-validator`, `rules-reviewer` and `design-validator` agents, `scripts/work-state.mjs` and the `work-events.sh` hook (Node), herdr |
 | `work-clean` | Runs only as `/work-clean`. Removes the herdr worktrees whose PRs have merged: closes the workspace, removes the checkout and deletes the local branch. Skips any worktree with uncommitted changes, commits beyond the merged PR, or a working agent. | herdr, `gh` |
 | `open-pr` | Opens or rewrites a PR description, following the repo's PR template when it has one; attaches screenshots and demo videos with `gh --attach`; handles `gh stack` stacks. | `gh stack` (optional) |
 | `pr-review` | Reviews a PR or branch, someone else's or your own: resolves the refs, fetches the PR head without checking it out, gathers the description and ticket, and hands them to the `pr-reviewer` agent so the diff never fills the conversation. Relays a verdict and findings by severity, each with its cost and a fix; never posts. | `pr-reviewer` agent, `gh` |
@@ -138,15 +138,22 @@ shows where a plan stands.
 In herdr, `prefix+i` opens the work-status pane, so you can see where everything
 stands without asking an agent. At the top is what needs you: a worker's question,
 a permission prompt, a paused ticket, a PR ready for review or failing CI, an open
-plan question. Below that comes each plan being built, with a progress bar, one
-line per wave, the tickets being worked on now (build › check › video › PR, plus
-the check running, the validators or the manual-test case being recorded), and
-the tickets in review, held, up next and merged. Plans still being planned come
-last. Enter shows one ticket's checks, validators, manual-test cases and PR; `q`
-closes the pane. It reads the plan folders through `plan.mjs status`, each run's
-`batch.json` (or the ticket table in `batch.md`, for runs started before it) and
-each worker's `status.json` under `~/work-work/`, asks herdr which agents are
-working, and asks GitHub about each PR at most once a minute.
+plan question, and any run whose state is out of step. Below that comes each plan
+being built, with a progress bar, one line per wave, the tickets being worked on
+now (build › check › video › PR, with the check running or the validators'
+verdicts), and the tickets in review, held, up next and merged. Plans still being
+planned come last. Enter shows one ticket's checks, validators, video, PR and log;
+`q` closes the pane.
+
+A run's state is an append-only event log, `~/work-work/<repo>/events.jsonl`.
+The coordinator records its decisions with `work-work/scripts/work-state.mjs`, and
+the `work-events.sh` hook records what workers and validators do: checks passing
+or failing, video recordings, the PR from `gh pr create`, each worker's end-of-turn
+marker and each validator's verdict. The hook does nothing in sessions the
+coordinator didn't register. The pane replays the log with the same script the
+coordinator uses, reads plans through `plan.mjs status`, asks herdr which agents
+are working, and asks GitHub about each PR at most once a minute. It shows a gap in
+the data as a gap: a run with only an old `batch.md` is flagged, not parsed.
 
 Fixed assumptions: Claude Code, [herdr](https://herdr.dev) (`work-work` runs inside it),
 and GitHub with the `gh` CLI (`gh stack` optional). The tracker, check commands and

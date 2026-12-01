@@ -1,3 +1,0 @@
-{ "updated": "2026-12-01T10:05:00Z", "step": "build", "doing": "list rows from the fixtures",
-  "checks": [{ "name": "typecheck", "status": "pass" }, { "name": "unit tests", "status": "running", "since": "2026-12-01T10:04:00Z" }],
-  "manual_test": [{ "id": "M1", "status": "todo" }], "pr": null }

@@ -64,13 +64,13 @@ const tildify = (p) => {
 const LABEL_W = 11;
 const STRIP_W = 29;
 const AGENT_W = 11;
-const STAGE_MARK = { done: ['green', '✓'], current: ['yellow bold', '●'], todo: ['dim', '○'], skip: ['dim', '–'], unknown: ['yellow', '?'] };
+const STAGE_MARK = { done: ['green', '✓'], current: ['yellow bold', '●'], todo: ['dim', '○'], unknown: ['yellow', '?'] };
 const PHASE_BAR = {
   merged: ['green', '█'], review: ['blue', '▓'], working: ['yellow', '▒'], paused: ['red', '▒'],
   stopped: ['red', '▒'], waiting: ['dim', '░'], todo: ['dim', '░'], closed: ['dim', '·'],
 };
 const AGENT_STYLE = { working: 'yellow', blocked: 'red bold', idle: 'dim', done: 'green' };
-const NEED_STYLE = { '?': 'yellow bold', '!': 'red bold', '✗': 'red bold', '»': 'blue bold' };
+const NEED_STYLE = { '?': 'yellow bold', '!': 'red bold', '✗': 'red bold', '»': 'blue bold', '⚠': 'yellow bold' };
 
 function strip(t) {
   const line = [];
@@ -114,6 +114,9 @@ function groupLines(g, width) {
   const repos = g.kind === 'plan' && g.repos?.length ? [seg('dim', ` · ${g.repos.join(', ')}`)] : [];
   lines.push(spread([...title, ...repos], [...bar(g.tickets), seg('', '  '), seg('bold', counts(g.tickets))], width));
 
+  if (g.untrackedRepos?.length) {
+    lines.push([seg('', '  '), seg('yellow', `⚠ ${g.untrackedRepos.join(', ')}: run${g.untrackedRepos.length === 1 ? '' : 's'} not tracked yet (only batch.md), so the counts below leave out that work`)]);
+  }
   if (g.planning) {
     const open = g.planning.open ? `${g.planning.open} open question${g.planning.open === 1 ? '' : 's'}` : 'no open questions';
     lines.push([seg('', '  '), seg('dim', fit('planning', LABEL_W)), seg('green', '✓ done '), seg('dim', `${g.planning.at.slice(0, 10)} · ${open}`)]);
@@ -199,7 +202,7 @@ export function renderMain(model, { width, height = Infinity, selected = null, s
   if (model.needs.length) {
     body.push([], [seg('bold', 'NEEDS YOU')]);
     for (const n of model.needs) {
-      const where = [n.ticket?.repo ?? n.plan, n.since ? age(now - n.since) : null].filter(Boolean).join(' · ');
+      const where = [n.ticket?.repo ?? n.plan ?? n.repo, n.since ? age(now - n.since) : null].filter(Boolean).join(' · ');
       body.push(spread([
         seg('', '  '), seg(NEED_STYLE[n.mark], fit(n.mark, 3)),
         seg('bold', fit(n.ticket?.id ?? '', 10), n.ticket?.key), seg('', n.text),
@@ -209,6 +212,10 @@ export function renderMain(model, { width, height = Infinity, selected = null, s
   for (const g of model.building) body.push([], ...groupLines(g, width));
   if (model.finished.length) {
     body.push([], ...chipLines('FINISHED', model.finished.map((g) => [seg('green', '✓ '), seg('dim', g.label)]), width));
+  }
+  if (model.untrackedEarlier.length) {
+    const n = model.untrackedEarlier.length;
+    body.push([seg('', '  '), seg('dim', fit('', LABEL_W)), seg('dim', `${n} earlier run${n === 1 ? '' : 's'} from before the event log (batch-*.md), not shown`)]);
   }
   if (model.planning.length) {
     body.push([], [seg('bold', 'PLANNING')], ...model.planning.map((p) => planningLine(p, width)));
@@ -239,26 +246,26 @@ export function renderDetail(t, { width, color = true, now = Date.now() }) {
   const lines = [[seg('bold', fit(`${t.id} ${t.title}`, Math.max(width - [...where].length - 1, 10))), seg('dim', where)], []];
 
   lines.push(row('stage', ...strip(t), seg('', t.doing)));
-  lines.push(row('state', seg('', [t.state ?? 'not started', t.round ? `round ${t.round}` : null].filter(Boolean).join(' · ')),
+  const since = t.since ? ` since ${age(now - t.since)} ago` : '';
+  lines.push(row('state', seg('', `${t.state ?? 'not in a run yet'}${t.round ? ` · round ${t.round}` : ''}${since}`),
     seg('dim', t.live ? `  agent ${t.live.status}` : t.worker ? '  agent gone' : '')));
-  if (t.question || t.note) lines.push(row(t.question ? 'question' : 'note', seg('yellow', t.question ?? t.note)));
+  if (t.question) lines.push(row('question', seg('yellow', t.question)));
+  if (t.reason) lines.push(row('reason', seg('yellow', t.reason)));
+  if (t.note) lines.push(row('note', seg('', t.note)));
+  if (t.marker) lines.push(row('worker', seg('', `ended its turn with ${t.marker.marker} ${age(now - Date.parse(t.marker.at))} ago`)));
 
-  const checks = t.status?.checks ?? [];
+  const checks = Object.entries(t.checks);
   if (checks.length) {
-    lines.push(row('checks', ...checks.flatMap((c, i) => {
+    lines.push(row('checks', ...checks.flatMap(([name, c], i) => {
       const [style, mark] = CHECK_MARK[c.status] ?? ['dim', '○'];
-      const running = c.status === 'running' && c.since ? ` (${age(now - Date.parse(c.since))})` : '';
-      return [seg('', i ? '  ' : ''), seg(style, mark), seg('', ` ${c.name}${running}`)];
+      const took = c.status === 'running' ? ` (${age(now - Date.parse(c.at))})` : c.durationMs ? ` (${Math.round(c.durationMs / 1000)}s)` : '';
+      return [seg('', i ? '  ' : ''), seg(style, mark), seg('', ` ${name}${took}`)];
     })));
   }
-  if (t.validators) lines.push(row('validators', seg('', validatorsText(t.validators)), seg('dim', t.round ? `   round ${t.round + 1}` : '')));
-  const cases = Array.isArray(t.status?.manual_test) ? t.status.manual_test : [];
-  if (t.status?.manual_test === 'none') lines.push(row('manual', seg('dim', 'none')));
-  else if (cases.length) {
-    lines.push(row('manual', ...cases.flatMap((c, i) => {
-      const [style, mark] = CHECK_MARK[c.status] ?? ['dim', '○'];
-      return [seg('', i ? ' ' : ''), seg(style, mark), seg('', ` ${c.id}`)];
-    })));
+  if (Object.keys(t.validators).length) lines.push(row('validators', seg('', validatorsText(t.validators)), seg('dim', t.round ? `   round ${t.round + 1}` : '')));
+  if (t.video) {
+    const [style, mark] = CHECK_MARK[t.video.status] ?? ['dim', '○'];
+    lines.push(row('video', seg(style, mark), seg('', ` ${t.video.status === 'running' ? 'recording' : t.video.status === 'pass' ? 'recorded' : 'recording failed'} ${age(now - Date.parse(t.video.at))} ago`)));
   }
   if (t.pr) {
     const gh = t.gh;
@@ -272,13 +279,7 @@ export function renderDetail(t, { width, color = true, now = Date.now() }) {
   }
   if (t.blockedBy.length) lines.push(row('blocked by', seg('', t.blockedBy.join(', '))));
   if (t.branch) lines.push(row('branch', seg('', t.branch), seg('dim', t.pane ? `  pane ${t.pane}` : '')));
-  const updated = [
-    t.status && `status.json ${age(now - t.status.mtime)} ago`,
-    t.run && `${t.run.file.split('/').pop()} ${age(now - t.run.mtime)} ago`,
-  ].filter(Boolean);
-  if (updated.length) lines.push(row('updated', seg('dim', updated.join(' · '))));
-  if (t.lastMessage) lines.push(row('last said', seg('', t.lastMessage)));
-  if (!t.status && t.phase === 'working') lines.push(row('', seg('dim', 'no status.json: the worker started before workers wrote one, so its step isn\'t known')));
+  if (t.run) lines.push(row('log', seg('dim', `${t.run.file.split('/').pop()}, last event ${age(now - t.run.mtime)} ago`)));
   lines.push([], [seg('dim', '  esc back · q close')]);
   return { lines: lines.map((l) => paint(cut(l, width), { color })) };
 }

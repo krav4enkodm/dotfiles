@@ -10,7 +10,8 @@
 #   has a paths: list, and every hook script is executable
 # - README's Skills, Agents and Rules tables list exactly what's in claude/
 # - links and ~/.claude/... paths inside claude/ point at files that exist
-# - work-plan's plan.mjs and the work-status herdr plugin pass their tests
+# - work-plan's plan.mjs, work-work's work-state.mjs and the work-status herdr
+#   plugin pass their tests
 #   (skipped with a warning without node)
 set -euo pipefail
 
@@ -137,11 +138,13 @@ else
   warn "node not installed — skipped (CI runs it)"
 fi
 
-# --------------------------------------------------------------- work-status
+# ------------------------------------------------------ work-state, work-status
 echo
-echo "work-status herdr plugin"
+echo "work-work state log and work-status herdr plugin"
 if command -v node >/dev/null 2>&1; then
-  if out="$(tests/work-status/run.sh 2>&1)"; then ok "tests/work-status/run.sh"; else fail "tests/work-status/run.sh"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+  for t in tests/work-state/run.sh tests/work-status/run.sh; do
+    if out="$("$t" 2>&1)"; then ok "$t"; else fail "$t"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+  done
 else
   warn "node not installed — skipped (CI runs it)"
 fi

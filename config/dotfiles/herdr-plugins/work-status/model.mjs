@@ -1,14 +1,13 @@
-// Joins plans, runs, worker status, herdr and GitHub into what the view shows:
+// Joins plans, replayed run logs, herdr and GitHub into what the view shows:
 // what needs the user, each plan with its waves and tickets, and the plans
-// still being planned. Pure: everything it reads is passed in.
+// still being planned. Pure: everything it reads is passed in. It never fills
+// a gap with a guess: where the log and the live agents disagree, it says so.
 
 import os from 'node:os';
 import path from 'node:path';
 
 export const STAGES = ['build', 'check', 'video', 'PR'];
 const ACTIVE = new Set(['working', 'needs-app', 'blocked', 'validating', 'fixing', 'finishing']);
-// Where the worker's own status.json step puts it on the strip.
-const STAGE_OF_STEP = { build: 0, checks: 0, design: 0, rebase: 0, revise: 0, blocked: 0, video: 2, pr: 3 };
 const FINISHED_PHASES = new Set(['merged', 'closed']);
 
 const expandHome = (p) => (p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p);
@@ -21,10 +20,21 @@ const titleFromLabel = (label, id) => {
 
 export const prNumber = (url) => url.match(/(\d+)\/?$/)?.[1] ?? url;
 
+export function age(ms) {
+  const minutes = Math.max(Math.round(ms / 60_000), 0);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`;
+}
+
 // ---------------------------------------------------------------- one ticket
 
+// The log says nobody is working on the ticket, yet its worker is busy: the
+// coordinator missed recording a transition.
+const isOutOfStep = (t) => t.live?.status === 'working' && !ACTIVE.has(t.state) && t.phase !== 'merged';
+
 function phaseOf(t) {
-  if (t.gh?.state === 'merged' || t.state === 'merged') return 'merged';
+  if (t.gh?.state === 'merged') return 'merged';
   if (t.gh?.state === 'closed') return 'closed';
   if (ACTIVE.has(t.state) || t.live?.status === 'working' || t.live?.status === 'blocked') return 'working';
   if (t.state === 'paused') return 'paused';
@@ -35,24 +45,20 @@ function phaseOf(t) {
 }
 
 function stageIndex(t) {
-  if (t.phase === 'merged') return STAGES.length;
+  if (t.phase === 'merged' || t.state === 'done') return STAGES.length;
   if (t.state === 'validating') return 1;
-  if (t.live?.status === 'working' && t.status?.step in STAGE_OF_STEP) return STAGE_OF_STEP[t.status.step];
-  if (t.state === 'finishing') return t.status?.step === 'pr' ? 3 : 2;
-  if (t.state === 'done') return STAGES.length;
-  return t.phase === 'working' ? 0 : -1;
+  if (t.state === 'finishing') {
+    if (t.pr) return STAGES.length;
+    return t.video?.status === 'pass' ? 3 : 2;
+  }
+  return ACTIVE.has(t.state) ? 0 : -1;
 }
 
-// The batch says the ticket isn't being worked on, yet its worker is busy, and
-// no status.json says on what: the stage can't be known, only guessed.
-const isStageUnknown = (t) => !t.status && t.live?.status === 'working' && !ACTIVE.has(t.state);
-
-// Each stage as done, current, todo, skip (no manual test to record) or unknown.
+// Each stage as done, current, todo, or unknown when the log is out of step.
 function stagesOf(t) {
-  if (isStageUnknown(t)) return STAGES.map((stage) => (stage === 'PR' && t.pr ? 'done' : 'unknown'));
+  if (t.isOutOfStep) return STAGES.map((stage) => (stage === 'PR' && t.pr ? 'done' : 'unknown'));
   const at = stageIndex(t);
   return STAGES.map((stage, i) => {
-    if (stage === 'video' && t.status?.manual_test === 'none') return 'skip';
     if (stage === 'PR' && t.pr && i > at) return 'done';
     if (i < at) return 'done';
     return i === at ? 'current' : 'todo';
@@ -61,44 +67,32 @@ function stagesOf(t) {
 
 const VALIDATOR_MARK = { pass: '✓', fail: '✗', running: '●' };
 
-export function validatorsText(validators) {
-  return Object.entries(validators)
-    .filter(([, result]) => result !== undefined)
-    .map(([name, result]) => `${name} ${VALIDATOR_MARK[result] ?? '○'}`)
-    .join(' ');
-}
+export const validatorsText = (validators) =>
+  Object.entries(validators).map(([name, v]) => `${name} ${VALIDATOR_MARK[v.status] ?? '○'}`).join(' ');
 
-const manualCases = (status) => (Array.isArray(status?.manual_test) ? status.manual_test : []);
+const checksWith = (t, status) => Object.entries(t.checks).filter(([, c]) => c.status === status);
 
 function doingOf(t, now) {
   if (t.live?.status === 'blocked') return 'waiting on a permission prompt';
-  if (t.state === 'blocked') return `asks: ${t.question ?? t.note ?? 'see report.md'}`;
+  if (t.state === 'blocked') return `asks: ${t.question}`;
   if (t.state === 'needs-app') return 'waiting for the app slot';
-  if (t.state === 'validating' && !(t.live?.status === 'working')) {
-    const round = t.round ? ` · round ${t.round + 1}` : '';
-    return t.validators ? `validators: ${validatorsText(t.validators)}${round}` : `validating${round}`;
-  }
+  if (t.isOutOfStep) return `worker is working, but the log says ${t.state}`;
   const parts = [];
-  if (t.state === 'fixing' && t.round) parts.push(`fix round ${t.round}`);
-  const cases = manualCases(t.status);
-  const recording = cases.find((c) => c.status === 'running');
-  if (recording) parts.push(`recording manual test ${recording.id} of ${cases.length}`);
-  else if (t.status?.doing) parts.push(t.status.doing);
-  const running = (t.status?.checks ?? []).filter((c) => c.status === 'running');
+  if (t.marker && t.marker.at > (t.sinceIso ?? '')) parts.push(`worker ended ${t.marker.marker}, waiting for the coordinator`);
+  if (t.state === 'validating') parts.push(`validators: ${validatorsText(t.validators) || 'starting'}${t.round ? ` · round ${t.round + 1}` : ''}`);
+  if (t.state === 'fixing') parts.push(`fix round ${t.round}`);
+  const running = checksWith(t, 'running');
   if (running.length) {
-    const since = Math.min(...running.map((c) => Date.parse(c.since) || now));
-    parts.push(`${running.map((c) => c.name).join(', ')} running ${age(now - since)}`);
+    const since = Math.min(...running.map(([, c]) => Date.parse(c.at)));
+    parts.push(`${running.map(([name]) => name).join(', ')} running ${age(now - since)}`);
+  } else if (t.state === 'working' || t.state === 'fixing') {
+    const failed = checksWith(t, 'fail');
+    if (failed.length) parts.push(`${failed.map(([name]) => name).join(', ')} failed`);
   }
-  if (!parts.length && t.lastMessage) parts.push(t.lastMessage);
-  if (!parts.length && t.note) parts.push(t.note);
-  return parts.join(' · ') || t.state || '';
-}
-
-export function age(ms) {
-  const minutes = Math.max(Math.round(ms / 60_000), 0);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`;
+  if (t.video?.status === 'running') parts.push('recording the video');
+  if (t.video?.status === 'fail' && t.state === 'finishing') parts.push('video recording failed');
+  if (t.note) parts.push(t.note);
+  return parts.join(' · ') || t.state;
 }
 
 function ciText(ci) {
@@ -111,9 +105,10 @@ function ciText(ci) {
 // What, if anything, this ticket is waiting on the user for.
 function needOf(t) {
   if (t.live?.status === 'blocked') return { mark: '!', text: `waiting on a permission prompt${t.live.pane ? ` in pane ${t.live.pane}` : ''}` };
-  if (t.state === 'blocked') return { mark: '?', text: `worker asks: "${t.question ?? t.note ?? 'see report.md'}"` };
-  if (t.phase === 'paused') return { mark: '!', text: `paused${t.note ? `: ${t.note}` : ''}` };
-  if (t.phase === 'stopped') return { mark: '✗', text: `stopped${t.note ? `: ${t.note}` : ''}` };
+  if (t.state === 'blocked') return { mark: '?', text: `worker asks: "${t.question}"` };
+  if (t.isOutOfStep) return { mark: '⚠', text: `the log says ${t.state}, but its worker is working: the coordinator didn't record a transition` };
+  if (t.phase === 'paused') return { mark: '!', text: `paused: ${t.reason}` };
+  if (t.phase === 'stopped') return { mark: '✗', text: `stopped: ${t.reason}` };
   if (t.phase !== 'review' || t.gh?.state !== 'open') return null;
   if (t.gh.ci.failed) return { mark: '✗', text: `PR #${prNumber(t.pr)}: ${ciText(t.gh.ci)} failing` };
   const extras = [ciText(t.gh.ci), t.gh.comments ? `${t.gh.comments} comment${t.gh.comments === 1 ? '' : 's'}` : null].filter(Boolean);
@@ -121,27 +116,28 @@ function needOf(t) {
 }
 
 function ticketView({ group, row, match, sources, now }) {
-  const rt = match?.ticket ?? {};
+  const rt = match?.ticket;
   const run = match?.run;
-  const id = String(rt.id ?? row.id);
-  const live = rt.worker ? sources.herdr?.get(rt.worker) : undefined;
-  const status = run ? sources.statusOf(run.dir, id) : null;
-  const pr = rt.pr ?? status?.pr ?? null;
-  const lastMessage = !status && live?.status === 'working' ? sources.lastMessageOf(rt.worker) : null;
+  const id = String(rt?.id ?? row.id);
+  const live = rt?.worker ? sources.herdr?.get(rt.worker) : undefined;
+  const pr = rt?.pr ?? null;
   const t = {
     key: `${group}:${id}`, id, planId: row?.id ?? null,
-    title: row?.title || rt.title || titleFromLabel(live?.workspaceLabel, id) || '',
-    wave: String(row?.wave ?? rt.wave ?? ''), repo: row?.repo ?? run?.repo ?? null,
-    blockedBy: row?.blockedBy ?? (rt.blocked_by ?? []).map(String),
-    state: rt.state ?? null, round: rt.round ?? null, note: rt.note ?? null, question: rt.question ?? null,
-    validators: rt.validators ?? null, worker: rt.worker ?? null, pane: rt.pane ?? null, branch: rt.branch ?? null,
-    since: Date.parse(rt.since) || null, run, live, status, lastMessage, pr, gh: pr ? sources.github.get(pr) : null,
+    title: row?.title || rt?.title || titleFromLabel(live?.workspaceLabel, id) || '',
+    wave: String(row?.wave ?? rt?.wave ?? ''), repo: row?.repo ?? run?.repo ?? null,
+    blockedBy: row?.blockedBy ?? (rt?.blockedBy ?? []).map(String),
+    state: rt?.state ?? null, sinceIso: rt?.since ?? null, since: Date.parse(rt?.since) || null,
+    round: rt?.round ?? 0, question: rt?.question ?? null, reason: rt?.reason ?? null, note: rt?.note ?? null,
+    validators: rt?.validators ?? {}, checks: rt?.checks ?? {}, video: rt?.video ?? null, marker: rt?.marker ?? null,
+    worker: rt?.worker ?? null, pane: rt?.pane ?? null, branch: rt?.branch ?? null,
+    run, live, pr, gh: pr ? sources.github.get(pr) : null,
   };
   t.phase = phaseOf(t);
+  t.isOutOfStep = isOutOfStep(t);
   t.stages = stagesOf(t);
   t.doing = doingOf(t, now);
   t.need = needOf(t);
-  t.waitingSince = t.since ?? status?.mtime ?? t.gh?.updatedAt ?? run?.mtime ?? null;
+  t.waitingSince = t.since ?? t.gh?.updatedAt ?? run?.mtime ?? null;
   return t;
 }
 
@@ -155,24 +151,19 @@ function runBelongsToPlan(run, plan) {
     return path.resolve(runPlan) === path.resolve(plan.dir) || path.basename(runPlan) === plan.name;
   }
   const ids = new Set(plan.tickets.map((t) => t.id));
-  return run.tickets.some((t) => ids.has(String(t.plan_ticket ?? t.id)));
+  return run.tickets.some((t) => ids.has(String(t.planTicket ?? t.id)));
 }
 
-// Pairs each plan row with the latest run ticket for it. A batch.md from before
-// plan_ticket names tickets by tracker id while the plan's table numbers them,
-// so those are paired by order within their wave.
+// Pairs each plan row with the latest run ticket for it, by plan_ticket or id;
+// run tickets the plan doesn't list are kept as extras.
 function matchTickets(rows, runs) {
   const byRow = new Map();
   const extras = [];
   const ids = new Set(rows.map((r) => r.id));
   for (const run of [...runs].sort((a, b) => a.mtime - b.mtime)) {
-    const direct = run.tickets.filter((t) => ids.has(String(t.plan_ticket ?? t.id)));
-    direct.forEach((t) => byRow.set(String(t.plan_ticket ?? t.id), { ticket: t, run }));
-    const rest = run.tickets.filter((t) => !direct.includes(t));
-    const pairByOrder = run.fromMarkdown && direct.length === 0;
-    for (const t of rest) {
-      const row = pairByOrder && rows.find((r) => r.wave === String(t.wave) && !byRow.has(r.id));
-      if (row) byRow.set(row.id, { ticket: t, run });
+    for (const t of run.tickets) {
+      const rowId = String(t.planTicket ?? t.id);
+      if (ids.has(rowId)) byRow.set(rowId, { ticket: t, run });
       else extras.push({ ticket: t, run });
     }
   }
@@ -188,9 +179,9 @@ function wavesOf(tickets) {
   return [...waves].sort(([a], [b]) => Number(a) - Number(b)).map(([wave, list]) => ({ wave, tickets: list }));
 }
 
-// An earlier run (batch-<name>.*) was superseded by a later one: what it left
-// unfinished moved there or was dropped, so it counts as finished unless a
-// worker of it is still running or GitHub says one of its PRs is still open.
+// An earlier run (events-<name>.jsonl) was superseded by a later one: what it
+// left unfinished moved there or was dropped, so it counts as finished unless
+// a worker of it is still running or GitHub says one of its PRs is still open.
 const isStillOpen = (t) => t.phase === 'working' || t.gh?.state === 'open';
 
 function groupView({ kind, name, label, repos, planning, tickets, mtime, isArchive = false }) {
@@ -202,32 +193,34 @@ function groupView({ kind, name, label, repos, planning, tickets, mtime, isArchi
 const isPlanned = (plan) => !plan.error && plan.status.phases.at(-1).at != null;
 
 export function buildModel({ plans, runs, sources, now = Date.now() }) {
+  const tracked = runs.filter((r) => !r.untracked);
   const claimed = new Set();
   const groups = [];
   const planning = [];
 
   for (const plan of plans) {
     if (!isPlanned(plan)) { planning.push(plan); continue; }
-    const planRuns = runs.filter((r) => !claimed.has(r) && runBelongsToPlan(r, plan));
+    const planRuns = tracked.filter((r) => !claimed.has(r) && runBelongsToPlan(r, plan));
     planRuns.forEach((r) => claimed.add(r));
     const { byRow, extras } = matchTickets(plan.tickets, planRuns);
     const tickets = [
       ...plan.tickets.map((row) => ticketView({ group: plan.name, row, match: byRow.get(row.id), sources, now })),
       ...extras.map((match) => ticketView({ group: plan.name, match, sources, now })),
     ];
-    groups.push(groupView({
-      kind: 'plan', name: plan.name, label: plan.name, repos: plan.repos, tickets,
-      planning: { at: plan.status.phases.at(-1).at, open: plan.status.open.length },
-      mtime: Math.max(plan.mtime, ...planRuns.map((r) => r.mtime)),
-    }));
+    // A repo of the plan whose current run has no log: its tickets can't be counted.
+    const untrackedRepos = runs.filter((r) => r.untracked && r.name == null && plan.repos.includes(r.repo)).map((r) => r.repo);
+    groups.push({
+      ...groupView({
+        kind: 'plan', name: plan.name, label: plan.name, repos: plan.repos, tickets,
+        planning: { at: plan.status.phases.at(-1).at, open: plan.status.open.length },
+        mtime: Math.max(plan.mtime, ...planRuns.map((r) => r.mtime)),
+      }),
+      untrackedRepos,
+    });
   }
 
-  for (const run of runs.filter((r) => !claimed.has(r))) {
+  for (const run of tracked.filter((r) => !claimed.has(r))) {
     const group = `${run.repo}${run.name ? `/${run.name}` : ''}`;
-    if (run.error) {
-      groups.push({ kind: 'run', name: group, label: group, error: run.error, tickets: [], waves: [], mtime: run.mtime, isFinished: false });
-      continue;
-    }
     const tickets = run.tickets.map((ticket) => ticketView({ group, match: { ticket, run }, sources, now }));
     groups.push(groupView({
       kind: 'run', name: group, label: `${run.repo}${run.name ? ` · ${run.name}` : ''} (no plan)`,
@@ -237,6 +230,14 @@ export function buildModel({ plans, runs, sources, now = Date.now() }) {
   groups.sort((a, b) => b.mtime - a.mtime);
 
   const needs = [];
+  for (const run of runs) {
+    if (run.untracked && run.name == null) {
+      needs.push({ mark: '⚠', repo: run.repo, since: run.mtime, text: `${run.repo}: its run has only ${path.basename(run.file)}, no event log; its coordinator runs the old work-work` });
+    }
+    if (run.oldFileNewer) {
+      needs.push({ mark: '⚠', repo: run.repo, since: run.mtime, text: `${run.repo}: the coordinator still writes ${run.oldFileNewer} after the log's last event: it runs the old work-work` });
+    }
+  }
   for (const g of groups) for (const t of g.tickets) if (t.need) needs.push({ ...t.need, ticket: t, group: g, since: t.waitingSince });
   for (const plan of [...plans].sort((a, b) => b.mtime - a.mtime)) {
     for (const q of plan.status?.open ?? []) {
@@ -250,6 +251,7 @@ export function buildModel({ plans, runs, sources, now = Date.now() }) {
     needs,
     building: groups.filter((g) => !g.isFinished),
     finished: groups.filter((g) => g.isFinished),
+    untrackedEarlier: runs.filter((r) => r.untracked && r.name != null),
     planning: planning.sort((a, b) => b.mtime - a.mtime),
     prs: groups.flatMap((g) => g.tickets.map((t) => t.pr).filter(Boolean)),
   };

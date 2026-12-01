@@ -108,6 +108,20 @@ understood, so a misunderstanding only showed in the tickets. Now:
   phases stale, like make; and it checks waves, cycles, overlap inside a wave
   and that every brief, inventory and contract item is owned by a ticket.
   `tests/work-plan/run.sh` tests it from `check.sh`.
+- **A run's state is an event log written by a script and a hook,** for the
+  same reason. `work-work/scripts/work-state.mjs` is the coordinator's only way
+  to record a decision: it rejects unknown states and a blocked ticket without
+  its question. The `work-events.sh` hook records the facts nobody should have
+  to report: checks, video recordings, the PR, each worker's end-of-turn marker
+  and each validator's verdict, read from Claude Code's hook input. The log is
+  append-only (`events.jsonl`, one line per event), so the coordinator and
+  hooks writing at once can't lose an update, the history stays for later
+  views, and a new kind of event doesn't break older logs. The current state is
+  always replayed from it, by the same code for the coordinator's `show` and the
+  work-status pane. The hook relies on Claude Code's hook fields, including the
+  `SubagentHandback` call a background subagent answers through; if a version
+  drops one, that fact goes missing, but every state the coordinator records
+  stays right. `tests/work-state/run.sh` tests it from `check.sh`.
 - **Plans live in `~/work-work/plans/<slug>/`**, not under one repo, because a
   plan can span a frontend and its API. `work-work` still runs per repo and
   picks its rows from the wave table's Repo column.

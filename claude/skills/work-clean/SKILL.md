@@ -40,6 +40,6 @@ Never pass `--force` to a removal, and never touch a repo's main checkout.
 
 ## Rules
 
-- **Leave everything else alone:** remote branches, the `~/work-work/` ticket folders and `batch.json`, the main checkout, and worktrees whose PR isn't merged.
+- **Leave everything else alone:** remote branches, the `~/work-work/` ticket folders and run logs (`events*.jsonl`), the main checkout, and worktrees whose PR isn't merged.
 - **Never force.** A refusal from git or herdr means there's work to lose; report it, don't retry with `--force`.
 - **Read IDs from herdr's JSON.** Never guess a workspace ID from a label or the sidebar order.

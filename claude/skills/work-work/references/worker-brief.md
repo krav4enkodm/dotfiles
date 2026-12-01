@@ -21,26 +21,6 @@ The ticket is `<workspace>/ticket.md`. Read it first: it is the contract you're 
   - Shared slot: "Only one dev server runs at a time. Before you start the app for any reason, end your turn with `WORK-WORK: NEEDS-APP` and wait until the coordinator says it's yours. Stop the app when you're done with it."
 - Design tool: <e.g. the Figma MCP tools and the file key; "n/a" for non-UI work>
 
-## Status file
-
-Keep `<workspace>/status.json` up to date: the user watches it to see what you're doing without asking. Rewrite the whole file whenever you start a step, start or finish a check, or start or finish a manual-test case:
-
-```json
-{
-  "updated": "2026-12-01T10:05:00Z",
-  "step": "build",
-  "doing": "list rows from the fixtures",
-  "checks": [
-    { "name": "typecheck", "status": "pass" },
-    { "name": "unit tests", "status": "running", "since": "2026-12-01T10:04:00Z" }
-  ],
-  "manual_test": [{ "id": "M1", "status": "todo" }, { "id": "M2", "status": "todo" }],
-  "pr": null
-}
-```
-
-`step` is `build` (steps 1–3), `checks` (step 4), `design` (step 5), `video` (Finish step 1), `pr` (Finish step 2), `rebase` or `blocked`. `doing` is one short line in your own words. `checks` lists the checks from "Project specifics" as `running`, `pass` or `fail` (`since` when one starts). `manual_test` lists the ticket's Manual test cases as `todo`, `running`, `pass` or `fail`, or is `"none"` when the section says none. `pr` is the PR URL once it exists.
-
 ## How to work
 
 1. Read the repo's agent instructions (CLAUDE.md, AGENTS.md, rule files) before you write code, including any constraints on running things locally.
@@ -49,7 +29,7 @@ Keep `<workspace>/status.json` up to date: the user watches it to see what you'r
 2. Turn each "Done when" item into a test that fails first, where it can be tested automatically. Then implement until those tests pass.
 3. Stay inside the ticket's Scope. Anything in "Out of scope" belongs to another ticket, even if fixing it looks easy.
    Before adding a hook, helper or component, search the repo for one that already does the job and reuse it.
-4. Run the checks listed above until they pass.
+4. Run the checks listed above until they pass. Run each one starting with its command exactly as listed (adding arguments after it is fine): that is how the user's status view sees which checks ran and how they ended.
 5. **Design check** (only if the ticket has a Design section): follow "Building" in `~/.claude/skills/work-plan/references/design.md`. Take values from the design, never from memory or the ticket text.
 6. Commit on this branch with the `commit` skill if it's installed, otherwise following the repo's commit conventions. Don't push yet.
 7. Write `<workspace>/report.md`:

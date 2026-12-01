@@ -6,13 +6,14 @@
 //   work-status.mjs --once          print one frame and exit
 //     [--root <dir>] [--width <n>] [--no-color] [--detail <ticket-id> | <plan>:<ticket-id>]
 //
-// WORK_WORK_DIR, WORK_STATUS_PLAN_SCRIPT and WORK_STATUS_GH override where it
-// reads from; herdr is asked only inside herdr (HERDR_ENV=1).
+// WORK_WORK_DIR, WORK_STATUS_PLAN_SCRIPT, WORK_STATUS_STATE_SCRIPT and
+// WORK_STATUS_GH override where it reads from; herdr is asked only inside
+// herdr (HERDR_ENV=1).
 
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { createGitHub, readHerdr, readLastMessage, readPlans, readRuns, readWorkerStatus } from './sources.mjs';
+import { createGitHub, readHerdr, readPlans, readRuns } from './sources.mjs';
 import { buildModel } from './model.mjs';
 import { renderDetail, renderMain } from './view.mjs';
 
@@ -32,15 +33,19 @@ const root = path.resolve(args.root);
 const planScript = process.env.WORK_STATUS_PLAN_SCRIPT ?? path.join(os.homedir(), '.claude/skills/work-plan/scripts/plan.mjs');
 const herdr = process.env.HERDR_ENV === '1' ? process.env.HERDR_BIN_PATH ?? 'herdr' : null;
 const github = createGitHub(process.env.WORK_STATUS_GH ?? 'gh');
+// Run logs are replayed with work-work's own code, so the pane and the
+// coordinator's `work-state.mjs show` can't disagree about a run.
+const stateScript = process.env.WORK_STATUS_STATE_SCRIPT ?? path.join(os.homedir(), '.claude/skills/work-work/scripts/work-state.mjs');
+const runLog = await import(stateScript).catch(() => {
+  console.error(`work-status: can't load ${stateScript}; install the work-work skill first`);
+  process.exit(1);
+});
 
 function collect() {
   return buildModel({
     plans: readPlans(root, planScript),
-    runs: readRuns(root),
-    sources: {
-      herdr: herdr ? readHerdr(herdr) : null, github, statusOf: readWorkerStatus,
-      lastMessageOf: (agent) => (herdr ? readLastMessage(herdr, agent) : null),
-    },
+    runs: readRuns(root, runLog),
+    sources: { herdr: herdr ? readHerdr(herdr) : null, github },
   });
 }
 
