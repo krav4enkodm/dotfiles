@@ -267,12 +267,17 @@ if has herdr; then
   fi
   # Linked, not installed: the configs step above already copied it from config/.
   WORK_STATUS="$CONFIG_DIR/dotfiles/herdr-plugins/work-status"
-  if herdr plugin list 2>/dev/null | grep -q '^- dotfiles.work-status '; then
+  linked="$(herdr plugin list 2>/dev/null | grep '^- dotfiles.work-status ' || true)"
+  if grep -qF "[local:$WORK_STATUS]" <<<"$linked"; then
     ok "herdr plugin work-status"
   else
+    # Also when it's linked from somewhere else, such as a checkout used for testing.
     act link "herdr plugin work-status"
-    [ "$CHECK" = 1 ] || herdr plugin link "$WORK_STATUS" \
-      || warn "failed: herdr plugin — run: herdr plugin link $WORK_STATUS"
+    if [ "$CHECK" != 1 ]; then
+      [ -z "$linked" ] || herdr plugin unlink dotfiles.work-status >/dev/null
+      herdr plugin link "$WORK_STATUS" >/dev/null \
+        || warn "failed: herdr plugin — run: herdr plugin link $WORK_STATUS"
+    fi
   fi
 else
   warn "herdr not found — skipping its Claude integration and plugins"
