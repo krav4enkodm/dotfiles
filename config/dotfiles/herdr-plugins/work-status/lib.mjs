@@ -50,7 +50,9 @@ function readPlan(dir, planScript) {
     }
   }
   plan = { name: path.basename(dir), mtime, ...plan };
-  plan.active = Boolean(plan.error) || plan.phases.some((p) => p.status !== 'done') || plan.open.length > 0;
+  // Once its last phase has been approved the plan is being built: later edits
+  // are amendments from the run, not phases to redo, so it shows on one line.
+  plan.active = Boolean(plan.error) || plan.phases.at(-1).at == null;
   planCache.set(dir, { mtime, plan });
   return plan;
 }
@@ -149,7 +151,15 @@ function phaseStrip(plan) {
 function renderPlan(plan, width) {
   const title = [['magenta bold', 'PLAN '], ['bold', plan.name]];
   if (plan.error) return [[...title, ['red', `  ${plan.error}`]]];
-  if (!plan.active) return [[['green', '✓ '], ['dim', `PLAN ${plan.name}  all phases done`]]];
+  if (!plan.active) {
+    const edited = new Set(plan.phases.flatMap((p) => p.changed)).size;
+    const since = [
+      `planned ${plan.phases.at(-1).at.slice(0, 10)}`,
+      ...(edited ? [`${edited} file${edited === 1 ? '' : 's'} edited since`] : []),
+      ...(plan.open.length ? [`${plan.open.length} open question${plan.open.length === 1 ? '' : 's'}`] : []),
+    ];
+    return [[['green', '✓ '], ['dim', `PLAN ${plan.name}  ${since.join(' · ')}`]]];
+  }
   const lines = [
     spread([...title, ['dim', `  ${plan.size}`]], [['dim', 'next: '], ['bold', plan.next]], width),
     phaseStrip(plan),

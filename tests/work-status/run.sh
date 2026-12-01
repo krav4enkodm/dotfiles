@@ -45,6 +45,14 @@ echo "And a search box." >>"$TMP/root/plans/demo/input/concept.md"
 OUT="$(frame)"
 expect "changed input makes the phase stale" "recon is stale: input/concept.md changed since"
 
+cp -r "$HERE/../work-plan/fixtures/good" "$TMP/root/plans/members"
+for phase in recon brief contracts split review; do node "$PLAN" stamp "$TMP/root/plans/members" "$phase" >/dev/null; done
+OUT="$(frame)"
+expect "approved plan collapses to one line" "PLAN members  planned $(date -u +%F)"
+echo "Amended during the run." >>"$TMP/root/plans/members/brief.md"
+OUT="$(frame)"
+expect "edits after approval are counted, not flagged stale" "PLAN members  planned $(date -u +%F) · 1 file edited since"
+
 jq '.tickets |= map(.state = "done")' "$HERE/fixtures/web/batch.json" >"$TMP/root/web/batch.json"
 OUT="$(frame)"
 expect "finished run collapses to one line" "RUN  web  4/4 done"
