@@ -23,7 +23,7 @@ fail() { FAILED=1; printf '  \033[31mfail\033[0m  %s\n' "$1"; printf '%s\n' "$2"
 
 frame() {
   WORK_STATUS_PLAN_SCRIPT="$PLAN" WORK_STATUS_STATE_SCRIPT="$STATE" WORK_STATUS_GH="$HERE/fixtures/fake-gh.sh" \
-    HERDR_ENV=1 HERDR_BIN_PATH="$HERE/fixtures/fake-herdr.sh" \
+    HERDR_BIN_PATH="$HERE/fixtures/fake-herdr.sh" \
     node "$VIEW" --once --no-color --width 170 --root "$TMP/root" "$@"
 }
 

@@ -6,9 +6,8 @@
 //   work-status.mjs --once          print one frame and exit
 //     [--root <dir>] [--width <n>] [--no-color] [--detail <ticket-id> | <plan>:<ticket-id>]
 //
-// WORK_WORK_DIR, WORK_STATUS_PLAN_SCRIPT, WORK_STATUS_STATE_SCRIPT and
-// WORK_STATUS_GH override where it reads from; herdr is asked only inside
-// herdr (HERDR_ENV=1).
+// WORK_WORK_DIR, WORK_STATUS_PLAN_SCRIPT, WORK_STATUS_STATE_SCRIPT,
+// WORK_STATUS_GH and HERDR_BIN_PATH override where it reads from.
 
 import os from 'node:os';
 import path from 'node:path';
@@ -31,7 +30,9 @@ const { values: args } = parseArgs({
 
 const root = path.resolve(args.root);
 const planScript = process.env.WORK_STATUS_PLAN_SCRIPT ?? path.join(os.homedir(), '.claude/skills/work-plan/scripts/plan.mjs');
-const herdr = process.env.HERDR_ENV === '1' ? process.env.HERDR_BIN_PATH ?? 'herdr' : null;
+// herdr's CLI reaches the running server from any terminal, so the view also
+// works in a window of its own; without a server, readHerdr gives null.
+const herdr = process.env.HERDR_BIN_PATH ?? 'herdr';
 const github = createGitHub(process.env.WORK_STATUS_GH ?? 'gh');
 // Run logs are replayed with work-work's own code, so the pane and the
 // coordinator's `work-state.mjs show` can't disagree about a run.
@@ -45,7 +46,7 @@ function collect() {
   return buildModel({
     plans: readPlans(root, planScript),
     runs: readRuns(root, runLog),
-    sources: { herdr: herdr ? readHerdr(herdr) : null, github },
+    sources: { herdr: readHerdr(herdr), github },
   });
 }
 
