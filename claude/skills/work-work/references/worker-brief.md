@@ -29,7 +29,7 @@ The ticket is `<workspace>/ticket.md`. Read it first: it is the contract you're 
 2. Turn each "Done when" item into a test that fails first, where it can be tested automatically. Then implement until those tests pass.
 3. Stay inside the ticket's Scope. Anything in "Out of scope" belongs to another ticket, even if fixing it looks easy.
    Before adding a hook, helper or component, search the repo for one that already does the job and reuse it.
-4. Run the checks listed above until they pass.
+4. Run the checks listed above until they pass. Run each one starting with its command exactly as listed (adding arguments after it is fine): that is how the user's status view sees which checks ran and how they ended.
 5. **Design check** (only if the ticket has a Design section): follow "Building" in `~/.claude/skills/work-plan/references/design.md`. Take values from the design, never from memory or the ticket text.
 6. Commit on this branch with the `commit` skill if it's installed, otherwise following the repo's commit conventions. Don't push yet.
 7. Write `<workspace>/report.md`:

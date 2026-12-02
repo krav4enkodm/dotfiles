@@ -188,6 +188,7 @@ for item in "${configs[@]}"; do
   fi
   mkdir -p "$(dirname "$dest")"
   cp "$src" "$dest"
+  [ "$item" != herdr/config.toml ] || HERDR_CONFIG_CHANGED=1
 done
 
 if [ -f "$CONFIG_MANIFEST" ]; then
@@ -265,8 +266,22 @@ if has herdr; then
     [ "$CHECK" = 1 ] || herdr plugin install --yes tdi/herdr-worktree-setup \
       || warn "failed: herdr plugin — run: herdr plugin install tdi/herdr-worktree-setup"
   fi
+  # Linked, not installed: the configs step above already copied it from config/.
+  WORK_STATUS="$CONFIG_DIR/dotfiles/herdr-plugins/work-status"
+  linked="$(herdr plugin list 2>/dev/null | grep '^- dotfiles.work-status ' || true)"
+  if grep -qF "[local:$WORK_STATUS]" <<<"$linked"; then
+    ok "herdr plugin work-status"
+  else
+    # Also when it's linked from somewhere else, such as a checkout used for testing.
+    act link "herdr plugin work-status"
+    if [ "$CHECK" != 1 ]; then
+      [ -z "$linked" ] || herdr plugin unlink dotfiles.work-status >/dev/null
+      herdr plugin link "$WORK_STATUS" >/dev/null \
+        || warn "failed: herdr plugin — run: herdr plugin link $WORK_STATUS"
+    fi
+  fi
 else
-  warn "herdr not found — skipping its Claude integration and plugin"
+  warn "herdr not found — skipping its Claude integration and plugins"
 fi
 
 if has gh; then
@@ -309,4 +324,9 @@ if [ "$CHECK" = 1 ]; then
   exit "$DRIFT"
 fi
 [ -d "$BACKUP_DIR" ] && echo "Backups: ${BACKUP_DIR/#$HOME/\~}"
+# The server reload covers custom commands; key bindings live in each attached
+# herdr window, which only the "reload config" menu entry (or a reattach) reloads.
+if [ "${HERDR_CONFIG_CHANGED:-0}" = 1 ] && has herdr && herdr server reload-config >/dev/null 2>&1; then
+  echo "herdr config changed: choose \"reload config\" in herdr's menu (or reattach) for new key bindings."
+fi
 echo "Done. Restart Claude Code and open a new shell to pick up the changes."

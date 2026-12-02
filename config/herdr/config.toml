@@ -7,3 +7,10 @@ delivery = "herdr"
 [theme]
 name = "catppuccin-mocha"
 auto_switch = false
+
+# The work-status plugin: where each plan and work-work run stands.
+[[keys.command]]
+key = "prefix+i"
+type = "plugin_action"
+command = "dotfiles.work-status.open"
+description = "work status"

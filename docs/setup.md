@@ -95,7 +95,7 @@ What it puts in `~/.config/` (from [`config/`](../config/)):
 | Starship | `starship.toml`: Catppuccin powerline prompt, Macchiato palette |
 | btop | the Macchiato theme file, plus the `color_theme` and a few display keys in `btop.conf`; btop keeps the rest |
 | LazyVim | clones the stock starter if `~/.config/nvim` is missing, adds `lua/plugins/colorscheme.lua` (catppuccin-macchiato) and turns on the TypeScript, JSON and Markdown extras in `lazyvim.json` |
-| herdr | `herdr/config.toml`: catppuccin-mocha (herdr has no Macchiato), onboarding off; installs the worktree-setup plugin and the Claude integration |
+| herdr | `herdr/config.toml`: catppuccin-mocha (herdr has no Macchiato), onboarding off, `prefix+i` for work status; installs the worktree-setup plugin and the Claude integration, and links the work-status plugin (needs Node) |
 | bash | `dotfiles/bashrc.sh`, sourced from one line added to `~/.bashrc`: `~/.local/bin` on PATH, nvm, bun, `EDITOR=nvim`, Starship |
 | Claude Code | everything under `claude/`, see the [README](../README.md) |
 
