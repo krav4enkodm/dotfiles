@@ -19,6 +19,7 @@ The caller gives you:
 - **Mode:** `single` (one ticket) or `cross` (all tickets of a plan).
 - The full ticket text (or all tickets in cross mode).
 - The overall goal, sibling tickets and what each owns, and decisions already made. Do not re-ask a decision listed there.
+- The plan's solution, when it has one: its target components (K ids) and architecture decisions (A ids). Check the ticket against them; don't reopen them unless the code makes one unworkable, and then say which and why.
 - The repo path and areas to start with. A plan over several repos gives each ticket's repo and path.
 
 ## How to review

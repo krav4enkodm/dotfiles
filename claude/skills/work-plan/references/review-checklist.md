@@ -20,7 +20,8 @@ Used by the inline review and by the `readiness-reviewer` agent. For each findin
 10. **Clarity.** Could someone new implement it without asking? Ambiguous verbs ("handle", "support"), unnamed files, two tickets that both seem to own a part, a first line that contradicts Scope.
 11. **Design (UI tickets).** Run the planning checks in [design.md](design.md).
 12. **Smallest change.** For each change the Scope prescribes: which Done-when item needs it, and would a reviewer ask "is this necessary?" Cut what nothing needs, and replace a prescribed structure with the outcome when simpler code would meet it. A port adapts the source to this repo's components and tokens; it doesn't copy the source's markup and classes.
-13. **Bug (bug tickets).** The steps reproduce it on the current code, or the failing path is found in the code. The root cause is named, or is a question. The regression test can reach that path the way the repo's existing tests do.
+13. **Follows the solution** (plans with a `solution.md`). The Scope builds the components the ticket covers where the solution puts them, and nothing contradicts an architecture decision. When the code forces a different approach, that's a question naming the decision, not a silent change to the ticket.
+14. **Bug (bug tickets).** The steps reproduce it on the current code, or the failing path is found in the code. The root cause is named, or is a question. The regression test can reach that path the way the repo's existing tests do.
 
 ## Cross-ticket
 
@@ -32,7 +33,8 @@ Used by the inline review and by the `readiness-reviewer` agent. For each findin
 6. **Contracts come first.** A contract two parallel tickets share (API shape, type, schema field) lives in a ticket in an earlier wave, not written separately into each.
 7. **Fan-in is rare and late.** A ticket with two or more blockers waits for all but one of them to merge. Flag any that sit early in the plan or could lose a blocker with a different cut.
 8. **Waves are as wide as the code allows.** Flag blockers that are only order, and long chains that a different cut would run side by side.
-9. **One contract, one text.** Tickets in different repos that cover the same contract quote it identically: names, types, required fields, error shapes.
+9. **The solution is built whole.** Between them, the tickets that cover a component build all of it, and no ticket builds a component the solution doesn't list.
+10. **One contract, one text.** Tickets in different repos that cover the same contract quote it identically: names, types, required fields, error shapes.
 
 ## Traps seen before
 

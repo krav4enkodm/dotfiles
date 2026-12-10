@@ -33,12 +33,18 @@ The user names one of:
 - The ticket, if one is linked or named in the title or branch and a tracker
   tool is available: its description and acceptance criteria. Say so if you
   couldn't reach it.
+- The plan's solution, when the ticket comes from a `work-plan` plan: find
+  the plan whose wave table names the ticket
+  (`grep -l <ticket id> ~/work-work/plans/*/README.md`), or the one the user
+  names, and take the Target and Architecture decisions sections of its
+  `solution.md`, with the page link from `explain/solution.json` if there is
+  one. Skip it when no plan names the ticket.
 - Anything the user asked to focus on.
 
 ## 3. Run the reviewer
 
 Start the `pr-reviewer` agent with: the repo path, the base and head refs, the
-PR title and description, the ticket text, and the focus. Don't add your own
+PR title and description, the ticket text, the plan's solution, and the focus. Don't add your own
 view of the change, so the review isn't anchored on it.
 
 ## 4. Relay the report

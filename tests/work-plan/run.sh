@@ -36,8 +36,16 @@ sed -i 's/^| 3 | 06/| 2 | 06/' "$TMP/p/README.md"
 expect "wrong wave fails" 1 "ticket 06 is in wave 2, but its blockers put it in wave 3" node "$PLAN" check "$TMP/p"
 
 copy
-sed -i 's/^Covers: U4, R3, E3/Covers: R3, E3/' "$TMP/p/05-invite-modal.md"
+sed -i 's/^Covers: K3, U4, R3, E3/Covers: K3, R3, E3/' "$TMP/p/05-invite-modal.md"
 expect "uncovered inventory item fails" 1 "U4 (context/ui-inventory.md) is covered by no ticket" node "$PLAN" check "$TMP/p"
+
+copy
+sed -i 's/^Covers: K3, U4/Covers: U4/' "$TMP/p/05-invite-modal.md"
+expect "uncovered solution component fails" 1 "K3 (solution.md) is covered by no ticket" node "$PLAN" check "$TMP/p"
+
+copy
+sed -i 's/^Covers: R1$/Covers: R1, K9/' "$TMP/p/07-members-real-api.md"
+expect "unknown solution component fails" 1 "covers K9, which isn't defined" node "$PLAN" check "$TMP/p"
 
 copy
 sed -i 's/^Covers: R1$/Covers: R1, U9/' "$TMP/p/07-members-real-api.md"
@@ -51,9 +59,17 @@ copy
 sed -i 's/^Wave 2 · blocked by 02\. Renders/Wave 2 · blocked by 01. Renders/' "$TMP/p/04-members-list.md"
 expect "first line out of step with the table fails" 1 "04-members-list.md: blockers on the first line differ" node "$PLAN" check "$TMP/p"
 
+# A changed solution makes contracts, split and review stale.
+copy
+for phase in recon brief solution contracts split review; do node "$PLAN" stamp "$TMP/p" "$phase" >/dev/null; done
+expect "a fully stamped plan is ready to publish" 0 "next: publish" node "$PLAN" status "$TMP/p"
+echo "- **A2** Invites expire after 7 days." >>"$TMP/p/solution.md"
+expect "a changed solution makes contracts stale" 0 "changed: solution.md" node "$PLAN" status "$TMP/p"
+expect "and closes the split gate" 1 "contracts is stale" node "$PLAN" gate "$TMP/p" split
+
 # Stamps, staleness and gates on a fresh plan.
 P="$TMP/fresh"
-expect "init" 0 "plan created" node "$PLAN" init "$P" --slug demo --size task --repo web="$TMP/web"
+expect "a task runs the solution phase" 0 "recon → brief → solution → split → review" node "$PLAN" init "$P" --slug demo --size task --repo web="$TMP/web"
 echo "Show a member count." >"$P/input/concept.md"
 expect "stamp recon" 0 "stamped recon" node "$PLAN" stamp "$P" recon
 expect "recon is done" 0 "next: brief" node "$PLAN" status "$P"

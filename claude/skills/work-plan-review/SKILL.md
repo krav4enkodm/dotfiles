@@ -22,7 +22,7 @@ Find the last round in `review/round-<n>/`. Round 1 reviews every ticket. From r
 
 ## Review
 
-**Inline or agents.** For 1–2 tickets, review inline against the checklist. For 3 or more, or when a check needs a wide sweep of the code, start one `readiness-reviewer` agent per ticket, all at once. Give each one the full ticket text; the goal and flows from `brief.md`; the sibling tickets and what each owns; the decisions already made (`decisions.md` and the tickets' Decisions), so it doesn't re-ask them; the path of the ticket's repo from `state.json`; and the contracts the ticket covers.
+**Inline or agents.** For 1–2 tickets, review inline against the checklist. For 3 or more, or when a check needs a wide sweep of the code, start one `readiness-reviewer` agent per ticket, all at once. Give each one the full ticket text; the goal and flows from `brief.md`; the sibling tickets and what each owns; the decisions already made (`decisions.md` and the tickets' Decisions), so it doesn't re-ask them; the solution's target and architecture decisions from `solution.md`, so it checks the ticket follows them; the path of the ticket's repo from `state.json`; and the contracts the ticket covers.
 
 **Always add a cross-ticket pass**, inline or as one more `readiness-reviewer` in cross mode with all tickets and the repo paths. Per-ticket reviewers can't see contracts between tickets, duplicated or orphaned scope, or wrong links. For a plan over several repos, compare every ticket that covers the same contract: they must quote it the same way.
 

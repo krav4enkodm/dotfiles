@@ -1,7 +1,7 @@
 Wave 3 · blocked by 04, 05. Wires the page on fixtures.
 
 Repo: web
-Covers: U1, U2
+Covers: K4, U1, U2
 
 ## Scope
 

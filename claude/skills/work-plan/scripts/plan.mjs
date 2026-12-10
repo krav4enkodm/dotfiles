@@ -13,9 +13,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ALL = ['recon', 'brief', 'contracts', 'split', 'review'];
+const ALL = ['recon', 'brief', 'solution', 'contracts', 'split', 'review'];
 const PHASES_BY_SIZE = {
-  task: ['recon', 'brief', 'split', 'review'],
+  task: ['recon', 'brief', 'solution', 'split', 'review'],
   feature: ALL,
   project: ALL,
   tickets: ['review'],
@@ -25,8 +25,9 @@ const PHASES_BY_SIZE = {
 const INPUTS = {
   recon: ['input/', '@repos'],
   brief: ['input/', 'context/'],
-  contracts: ['brief.md', 'decisions.md', 'context/'],
-  split: ['brief.md', 'decisions.md', 'contracts.md', 'context/'],
+  solution: ['brief.md', 'decisions.md', 'context/'],
+  contracts: ['brief.md', 'decisions.md', 'solution.md', 'context/'],
+  split: ['brief.md', 'decisions.md', 'solution.md', 'contracts.md', 'context/'],
   review: ['@tickets', 'README.md'],
 };
 const DONE_STATUSES = new Set(['applied', 'deferred']);
@@ -154,10 +155,11 @@ function definedIds(dir, errors) {
     if (ids.has(id)) errors.push(`${id} is defined twice (${ids.get(id).file}, ${file})`);
     ids.set(id, { out: /\[out\]/i.test(rest), file });
   };
-  for (const file of ['brief.md', 'context/ui-inventory.md']) {
+  const listIds = { 'brief.md': /^[RE]\d+$/, 'context/ui-inventory.md': /^U\d+$/, 'solution.md': /^K\d+$/ };
+  for (const [file, kind] of Object.entries(listIds)) {
     for (const line of (read(path.join(dir, file)) ?? '').split('\n')) {
-      const m = line.match(/^\s*[-*]\s+\*\*([REU]\d+)\*\*(.*)$/);
-      if (m) add(m[1], m[2], file);
+      const m = line.match(/^\s*[-*]\s+\*\*([A-Z]\d+)\*\*(.*)$/);
+      if (m && kind.test(m[1])) add(m[1], m[2], file);
     }
   }
   for (const line of (read(path.join(dir, 'contracts.md')) ?? '').split('\n')) {
@@ -224,7 +226,7 @@ function check(dir) {
       if (repoNames.size && !repoNames.has(t.row.repo)) errors.push(`ticket ${t.label}: repo "${t.row.repo}" isn't in state.json`);
     }
     const covers = lines.slice(0, 12).map((l) => l.match(/^Covers:\s*(.*)$/)).find(Boolean);
-    t.covers = covers ? covers[1].match(/\b[RCEU]\d+\b/g) ?? [] : null;
+    t.covers = covers ? covers[1].match(/\b[RCEUK]\d+\b/g) ?? [] : null;
   }
 
   // Blockers, cycles and waves.
@@ -269,7 +271,7 @@ function check(dir) {
             errors.push(`wave ${a.wave}: tickets ${a.label} and ${b.label} overlap (${pa} / ${pb})`);
     }
 
-  // Coverage: every brief, inventory and contract item is owned by a ticket.
+  // Coverage: every brief, inventory, solution component and contract item is owned by a ticket.
   const ids = definedIds(dir, errors);
   if (ids.size) {
     const covered = new Set();

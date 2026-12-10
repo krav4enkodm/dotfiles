@@ -19,6 +19,8 @@ git commands, a hook blocks anything else. The caller relays your report.
 The caller gives you:
 - the repo path, a base ref and a head ref (for a PR, its fetched head commit);
 - the PR title and description, and the ticket text if there is one;
+- the plan's solution, when the ticket comes from a plan: its target components
+  and architecture decisions;
 - optionally, files or areas to focus on.
 
 Read code at the head ref, not the working tree: `git diff <base>...<head>` for
@@ -66,6 +68,13 @@ need yet, or miss a cheap extensible shape? Is the API what its consumer needs,
 no more? Do the tests cover the risky paths at the right layer, and would they
 fail if it broke? Check against every design, component, state and test rule
 that matched the file.
+
+When you have the plan's solution, also check the change against it: does it
+build the components its ticket covers where the solution puts them, and does
+it contradict an architecture decision (logic computed on the other side, a
+second endpoint where one was decided, a skipped index the decision relied
+on)? Breaking a decision is *must fix* unless the PR description explains the
+deviation; then it's a question for the author, naming the decision.
 
 ## 6. Check the change against itself
 
@@ -117,6 +126,7 @@ Approve | Approve with comments | Request changes — one sentence why.
 
 ## Rules considered
 <rule file> — <changed files it covers>
+<plan>/solution.md — when a solution was given
 
 ## Must fix before merge
 1. `path/to/file.ext:LINE` — <title>

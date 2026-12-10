@@ -10,7 +10,7 @@ context: fork
 
 Plan folder: `$ARGUMENTS`. File formats: `~/.claude/skills/work-plan/references/plan-files.md`.
 
-Read `brief.md`, `decisions.md`, `questions.md` and everything in `context/`. Write only `contracts.md`, `questions.md` and `decisions.md`.
+Read `brief.md`, `solution.md`, `decisions.md`, `questions.md` and everything in `context/`. Write only `contracts.md`, `questions.md` and `decisions.md`.
 
 Contracts are what let tickets run in parallel: once a section's props and a page's data shape are fixed, the section, the data fetching and the API can be built side by side, each against the contract and fixtures, and wired together at the end.
 
@@ -19,6 +19,8 @@ Contracts are what let tickets run in parallel: once a section's props and a pag
 Apply `answered` questions from phase `contracts` first, as the brief phase does: change `contracts.md`, set them to `applied`, add follow-ups.
 
 ## Find the boundaries
+
+The solution's target components (K ids) are the pieces; contracts are where they meet. Follow its architecture decisions (A ids) and don't reopen them: if a shape can't be written without breaking one, raise a question in phase `contracts` that names the decision.
 
 List every place two pieces of the work will meet:
 
@@ -32,11 +34,11 @@ List every place two pieces of the work will meet:
 
 - Follow the repo's existing conventions from `context/repo-<name>.md`: extend the types and error shapes it already has rather than inventing parallel ones. Check each existing shape you extend in the code and cite it.
 - Write the shape concretely: TypeScript types, an OpenAPI fragment, or a JSON example, whichever the owner repo uses.
-- Give each one its owner repo (where it is defined), the repos that use it, and the brief ids it serves (`Covers:`).
+- Give each one its owner repo (where it is defined), the repos that use it, and the brief ids and components it serves (`Covers:`).
 - A contract used across repos is written once. Each repo will get its own contract ticket that quotes it; note how the consuming repo gets the shape today (generated client, hand-written types, a shared package).
 - Ids are stable across runs.
 
-Unknowns go the same three ways as in the brief: a fact from the code, a question (phase `contracts`), or a decision. Typical questions: who computes a derived value (client or server), pagination, how errors reach the user.
+Unknowns go three ways: a fact from the code, a question (phase `contracts`), or a decision. Who computes a derived value, paging and how errors reach the user are architecture decisions in `solution.md`; follow them. A contract question is one the solution leaves open at the level of a shape, such as a field's format or whether an error carries details.
 
 ## Return
 
