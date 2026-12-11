@@ -6,7 +6,7 @@ A ticket is ready when all of these hold:
 
 - [ ] **One clear outcome.** The title names it; the first line says its wave and blockers (e.g. "Wave 2 · blocked by PROJ-12").
 - [ ] **Scope is concrete.** Names the files, modules, fields, endpoints, or config it changes. A new data model lists every field with type and required/optional.
-- [ ] **Scope says what, not how.** Each listed change names the requirement it serves; a change no requirement needs is cut. Code shape (types, wrappers, abstractions, timeouts, caching) is prescribed only where the codebase forces it; otherwise the worker picks the simplest code that meets Done when.
+- [ ] **Scope says what, not how.** Each listed change names the requirement it serves; a change no requirement needs is cut. Code shape (types, wrappers, abstractions, timeouts, caching) is prescribed only where the codebase forces it; otherwise the worker picks the simplest code that meets Done when. The approach itself comes from the plan's solution, not from the ticket: see "Follows the solution".
 - [ ] **Out of scope is explicit**, naming which sibling ticket owns each excluded part.
 - [ ] **Safe to ship alone.** Merging and deploying it without the tickets above it breaks nothing and exposes nothing.
 - [ ] **No open questions**, or each remaining one is explicitly deferred with a default.
@@ -15,7 +15,8 @@ A ticket is ready when all of these hold:
 - [ ] **Verification environment is stated**, e.g. staging by hand, unit tests only, or production after a manual trigger.
 - [ ] **Setup outside the code is a checklist**: accounts, secrets, variables, feature flags, infra, data backfills. Each item says who or where.
 - [ ] **Dependencies are real.** "Blocked by" links reflect what the ticket needs to work, not the order of the plan. The wave follows from them.
-- [ ] **Traceable** (tickets from a plan with a brief). `Covers:` lists the brief's rules and examples, the inventory elements and the contracts the ticket delivers, and "Done when" proves the examples it covers. A plan over several repos also names the ticket's `Repo:`.
+- [ ] **Traceable** (tickets from a plan with a brief). `Covers:` lists the brief's rules and examples, the inventory elements, the solution's components and the contracts the ticket delivers, and "Done when" proves the examples it covers. A plan over several repos also names the ticket's `Repo:`.
+- [ ] **Follows the solution** (tickets from a plan with a solution). `Covers:` names the components (K ids) the ticket builds, Scope builds them where `solution.md` puts them, and the architecture decisions that shape it are quoted under Decisions by id. Nothing in it contradicts an architecture decision.
 - [ ] **Parallel-safe.** No file in its Scope is changed by another ticket in the same wave, and a contract it shares with a parallel ticket comes from a ticket in an earlier wave.
 - [ ] **Claims about the code are verified**, including library behaviour, against the installed version.
 - [ ] **A bug reproduces.** Steps to reproduce, expected vs actual, and where it was seen (environment, version). The first "Done when" item is a regression test that fails before the fix.
@@ -27,7 +28,7 @@ A ticket is ready when all of these hold:
 <Wave and blockers, e.g. "Wave 2 · blocked by PROJ-12." or "Wave 1."> <One sentence on what this delivers.>
 
 Repo: <name, for a plan over several repos>
-Covers: <brief, inventory and contract ids, e.g. R1, E2, U3, C1>
+Covers: <brief, inventory, solution and contract ids, e.g. R1, E2, U3, K2, C1>
 
 ## Reproduce
 
@@ -51,7 +52,7 @@ Expected: <what should happen>. Actual: <what happens>. Seen in: <environment, v
 
 ## Decisions
 
-<Decisions made during planning, or later during implementation (marked with where they came from): the decision and a short reason.>
+<The architecture decisions that shape this ticket, by id ("A2: derived numbers on the server"), then decisions made during planning, or later during implementation (marked with where they came from): the decision and a short reason.>
 
 ## Done when
 

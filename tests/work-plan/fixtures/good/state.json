@@ -7,6 +7,6 @@
     { "name": "api", "path": "/tmp/api" }
   ],
   "design": "files",
-  "phases": ["recon", "brief", "contracts", "split", "review"],
+  "phases": ["recon", "brief", "solution", "contracts", "split", "review"],
   "stamps": {}
 }

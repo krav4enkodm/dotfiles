@@ -12,6 +12,8 @@ A plan lives in `~/work-work/plans/<slug>/`, outside every repo and the tracker,
   context/repo-<name>.md   recon, one per repo
   context/ui-inventory.md  recon, UI work only
   brief.md              what will be built: rules, examples, data map
+  solution.md           how it will be built: today, approaches, target components, architecture decisions
+  explain/solution.html the solution drawn as a page; explain/solution.json holds its slug and link
   questions.md          every question a phase raised, and its answer
   decisions.md          assumptions a phase made instead of asking
   contracts.md          shapes that tickets share (feature and project only)
@@ -70,11 +72,43 @@ Goal: <one or two sentences>
 ## Facts found
 - <something that looked like a question, answered from the code> — `path:line`
 
+## For the solution
+- <a how-question the concept or the code raised: an endpoint to extend or add, where a value is computed>
+
 ## Out of scope
 - <what's excluded>
 ```
 
+For a `new` row in the data map, Source names the stored data the field comes from, not the endpoint or component that will serve it; that is the solution's to decide.
+
 **Parsed:** rule and example ids (`- **R1**`, `- **E1**`), as list items. Status is `exists`, `change` or `new`. Mark an id `[out]` (e.g. `- **U5** Billing banner — [out] another plan`) to keep it in the record without a ticket.
+
+## Solution: `solution.md`
+
+```markdown
+# Solution: <title>
+
+## Today
+<the area the work lands in: components and their boundaries, where state lives, how a request flows; `path:line`>
+
+## Approaches
+### Option 1 · <name> (chosen)
+<idea · what it adds or changes, by path · main and failure flow · pros · cons · risks · size>
+### Option 2 · <name>
+…
+
+## Target
+- **K1** Members endpoint — api, `api/members/` — serves R1, E1
+- **K2** Members list section — web, `web/src/members/List/` — renders U2, R2
+
+## Architecture decisions
+- **A1** <decision> — <why; what it costs>
+
+## Fit with the architecture
+<conventions it follows; any it breaks, and why>
+```
+
+**Parsed:** component ids (`- **K1**`) as list items. Mark one `[out]` to keep it without a ticket. Architecture decisions (`A1`) are not parsed; tickets quote the ones that shape them under Decisions. Before an approach is chosen, the file has Today and Approaches only.
 
 ## Questions: `questions.md`
 
@@ -93,7 +127,7 @@ Answer:
 
 ## Decisions: `decisions.md`
 
-Assumptions a phase made instead of asking, because the choice was low-impact and reversible: `- **D1** <decision> — <reason>`. The coordinator shows them at the brief and contracts gates so the user can overturn any of them. Answers given during review go into the tickets' Decisions sections, not here, so review doesn't make the earlier phases stale.
+Assumptions a phase made instead of asking, because the choice was low-impact and reversible: `- **D1** <decision> — <reason>`. Choices about how the work is built are architecture decisions and go in `solution.md`. The coordinator shows them at the brief and contracts gates so the user can overturn any of them. Answers given during review go into the tickets' Decisions sections, not here, so review doesn't make the earlier phases stale.
 
 ## Contracts: `contracts.md`
 
@@ -110,7 +144,7 @@ A contract used across repos is written once here; each repo's contract ticket q
 
 ## Tickets: `NN-<slug>.md`
 
-The template in [definition-of-ready.md](definition-of-ready.md). Numbered across the whole plan (01, 02…) even when it spans repos. **Parsed:** the first line (`Wave N.` or `Wave N · blocked by 01, 03.`), and within the first lines a `Repo: <name>` line (plans over several repos) and a `Covers: R1, E2, U3, C1` line (every plan with a brief).
+The template in [definition-of-ready.md](definition-of-ready.md). Numbered across the whole plan (01, 02…) even when it spans repos. **Parsed:** the first line (`Wave N.` or `Wave N · blocked by 01, 03.`), and within the first lines a `Repo: <name>` line (plans over several repos) and a `Covers: R1, E2, U3, K2, C1` line (every plan with a brief).
 
 ## Wave table: `README.md`
 
@@ -132,5 +166,5 @@ The Repo column is required when the plan spans several repos and optional other
 - every row has a ticket file and every ticket file a row; first lines agree with the table;
 - blockers exist, there is no cycle, and each wave is one after its latest blocker's;
 - no two tickets in the same wave and repo list overlapping Changes;
-- every R, E, U and C id not marked `[out]` is covered by a ticket, and tickets cover only defined ids;
+- every R, E, U, K and C id not marked `[out]` is covered by a ticket, and tickets cover only defined ids;
 - warns about fan-in (two or more blockers) anywhere but the last wave.

@@ -18,6 +18,7 @@ For every repo in `state.json`, at the same time, start one `Explore` agent (tho
 
 - stack and versions (from the lockfile or installed packages, not memory), and the check commands (test, lint, typecheck) from the repo's agent docs and task runner;
 - the code this work will produce or consume, and the closest similar feature to copy, with its layout;
+- the architecture of the area the work lands in: the components and their boundaries, where the state lives and who writes and reads it, how a request, job or event flows through them;
 - API conventions: routes, request validation, error shape, pagination, auth and access checks;
 - the design-system components and tokens in use (UI repos);
 - how tests reach this kind of code;
